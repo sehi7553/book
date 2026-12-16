@@ -284,12 +284,17 @@ function readers(bookId){const ids=new Set([myid,...myPals().map(p=>p.id)]);retu
 function copyText(t){navigator.clipboard.writeText(t).then(()=>toast('복사했어요')).catch(()=>toast(t))}
 function keepInputs(){return ['#q','#fcode','#bcode'].map(sel=>{const el=$(sel);return el?{sel,v:el.value,focused:document.activeElement===el,caret:el.selectionStart}:null}).filter(Boolean)}
 function restoreInputs(saved){saved.forEach(k=>{const el=$(k.sel);if(!el)return;el.value=k.v;if(k.sel==='#q')filt();if(k.focused){el.focus();try{el.setSelectionRange(k.caret,k.caret)}catch(e){}}})}
+let viewKey='';
+function scrollKey(){return view==='read'?'read:'+reading+':'+page:tab}
+function takeScroll(){const sc=$('#app .scroll'),key=scrollKey();return {key,top:sc&&viewKey===key?sc.scrollTop:0}}
+function putScroll(saved){viewKey=saved.key;const sc=$('#app .scroll');if(sc&&saved.top)sc.scrollTop=saved.top}
 function render(){
  if(!db)return;if(view==='read')return renderReader();
+ const hold=takeScroll();
  const T=[['home','home','홈'],['lib','lib','도서관'],['mine','mark','내 서재'],['fr','users','마이']];
  const saved=keepInputs();
  let h='<div class="scroll">'+({home,lib,mine,fr:friends}[tab])()+'</div><div class="tabs">'+T.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()"><span class="ic">${ico(t[1])}</span>${t[2]}</button>`).join('')+'</div>';
- app.innerHTML=h;restoreInputs(saved);landed=null}
+ app.innerHTML=h;restoreInputs(saved);putScroll(hold);landed=null}
 function bookOfAnn(a){return (a&&a.book)||'little'}
 function latestBook(){const ids=myBookIds();if(!ids.length)return null;const last=me().last;if(last&&ids.includes(last))return last;const pos=me().pos||{};const seen=ids.filter(id=>pos[id]);if(seen.length)return seen[0];return ids[0]}
 function bookComments(bookId){const ids=new Set(ANN.filter(a=>bookOfAnn(a)===bookId).map(a=>a.id));return REP.filter(r=>ids.has(r.ann)).sort((a,b)=>b.t-a.t)}
@@ -397,11 +402,13 @@ function stkH(s){const mine=s.uid===myid,sz=s.size||(s.kind==='note'?20:40),styl
  if(s.kind==='mark')return `<div class="stk mark" data-id="${s.id}" style="${style}">${ico(s.mark)}${tools}</div>`;
  return `<div class="stk emo" data-id="${s.id}" style="${style}">${s.emoji||''}${tools}</div>`}
 function renderReader(){
+ const hold=takeScroll();
  const pgs=Object.keys(PAGES).map(Number),i=pgs.indexOf(page);
  app.innerHTML=`<div class="top"><div class="side"><button onclick="leave()" aria-label="뒤로">←</button></div><div class="t">작은 아씨들</div><div class="side r"><button class="${marksOpen()?'':'on'}" onclick="showSheet()" aria-label="표시">${ico('eye')}</button><button onclick="leave()" aria-label="홈">${ico('home')}</button></div></div>
  <div class="scroll" style="padding:0 0 8px"><div class="page" id="pg"><div class="pno">PAGE ${String(page).padStart(3,'0')}</div>${PAGES[page].map((_,k)=>`<p data-p="${k}">${paraHTML(page,k)}</p>`).join('')}${STK.filter(s=>s.page===page&&visStk(s)).map(stkH).join('')}</div>
  <div class="row" style="justify-content:space-between;padding:6px 20px"><button class="chip" ${i?'':'disabled style="opacity:.3"'} onclick="go(${i-1})">이전</button><span class="sub">${i+1} / ${pgs.length}</span><button class="chip" ${i<pgs.length-1?'':'disabled style="opacity:.3"'} onclick="go(${i+1})">다음</button></div></div>
  <div class="rbar"><button onclick="addNote()">${ico('type')} 텍스트</button><button onclick="stickerSheet()">${ico('star')} 스티커</button><button class="p" onclick="toast('문장을 드래그해서 선택해보세요')">${ico('chat')} 코멘트</button></div>`;
+ putScroll(hold);
  document.querySelectorAll('.stk').forEach(dragInit);
  $('#pg').addEventListener('pointerdown',e=>{if(!e.target.closest('.stk'))document.querySelectorAll('.stk.act').forEach(n=>n.classList.remove('act'))});
  if(flash){const f=document.querySelector('.flash');if(f)f.scrollIntoView({block:'center'});const id=flash;flash=null;setTimeout(()=>openAnn2(id),500)}}
