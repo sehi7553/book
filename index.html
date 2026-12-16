@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>교환독서</title>
+<meta name="claude:search" content="친구와 같은 책을 읽으며 실시간으로 문장마다 댓글을 나누는 공동 독서 노트 앱입니다. 책을 고르고, 문장을 드래그해 코멘트·형광펜·밑줄을 남기고, 포스트잇과 스티커를 붙입니다. 토스처럼 깔끔한 파란색 모바일 앱 디자인입니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f2f4f6;--card:#fff;--tx:#191f28;--sub:#6b7684;--mute:#b0b8c1;--line:#e5e8eb;--blue:#3182f6;--blueL:#e8f3ff;--hl:#fff2a8;--red:#f04452;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101113;--card:#1c1d20;--tx:#f2f4f6;--sub:#9ea4ae;--mute:#5a5f68;--line:#2c2e33;--blueL:#16283f;--hl:#5c5214}}
+:root[data-theme="dark"]{--bg:#101113;--card:#1c1d20;--tx:#f2f4f6;--sub:#9ea4ae;--mute:#5a5f68;--line:#2c2e33;--blueL:#16283f;--hl:#5c5214}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;letter-spacing:-.2px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+#app{max-width:480px;margin:0 auto;height:100%;position:relative;display:flex;flex-direction:column;background:var(--bg)}
+.scroll{flex:1;overflow-y:auto;padding:8px 20px 28px}
+h1{font-size:26px;line-height:1.35;margin:20px 0 6px;font-weight:700}
+h2{font-size:18px;margin:28px 0 12px;font-weight:700}
+.sub{color:var(--sub);font-size:14px}
+.card{background:var(--card);border-radius:22px;padding:20px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:12px}
+.grow{flex:1;min-width:0}
+.cover{width:52px;height:72px;border-radius:8px;display:flex;align-items:flex-end;padding:6px;color:#fff;font-size:11px;font-weight:700;line-height:1.2;flex:none}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;font-size:14px;flex:none}
+.chip{display:inline-block;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--blueL);color:var(--blue)}
+.chip.rest{background:#fff3e0;color:#e67700}.chip.done{background:#e6f7ee;color:#0a9f5a}
+.btn{width:100%;padding:16px;border-radius:16px;background:var(--blue);color:#fff;font-weight:600;font-size:16px}
+.btn.ghost{background:var(--blueL);color:var(--blue)}
+.btn:active{transform:scale(.98)}
+.bar{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--blue);border-radius:9px}
+.alert{background:var(--blue);color:#fff;border-radius:22px;padding:18px 20px;margin-bottom:12px;width:100%;text-align:left}
+.alert b{display:block;font-size:16px;margin-bottom:4px}.alert span{opacity:.9;font-size:14px}
+.tabs{display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+.tabs button{flex:1;padding:8px 0;font-size:12px;color:var(--mute);font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabs button .ic{font-size:21px;filter:grayscale(1);opacity:.55}
+.tabs button.on{color:var(--tx)}.tabs button.on .ic{filter:none;opacity:1}
+.top{display:flex;align-items:center;padding:14px 12px 4px;gap:4px}
+.top .t{font-weight:700;font-size:17px;flex:1;text-align:center}
+.top button{width:40px;height:40px;font-size:20px;border-radius:12px}
+input{width:100%;font:inherit;padding:15px 16px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--tx);outline:0}
+input:focus,textarea:focus{border-color:var(--blue)}
+textarea{width:100%;font:inherit;padding:14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--tx);outline:0;resize:none}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#333d4b;color:#fff;padding:13px 20px;border-radius:14px;font-size:14px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+/* reader */
+.page{position:relative;margin:10px 16px;background:var(--card);border-radius:22px;padding:30px 24px 40px;min-height:420px;font-family:"Noto Serif KR","Nanum Myeongjo",Batang,serif;font-size:18px;line-height:2;user-select:text;-webkit-user-select:text}
+.pno{font-family:Pretendard,-apple-system,sans-serif;font-size:12px;color:var(--mute);margin-bottom:14px}
+.page p{margin:0 0 18px}
+mark{background:var(--hl);color:inherit;border-radius:3px;padding:1px 0}
+.ul{text-decoration:underline;text-decoration-color:var(--blue);text-decoration-thickness:2px;text-underline-offset:5px}
+.cm{background:var(--blueL);border-bottom:2px solid var(--blue);border-radius:3px;cursor:pointer}
+.cm sup{font-family:Pretendard,sans-serif;font-size:11px;font-weight:700;color:#fff;background:var(--blue);border-radius:9px;padding:1px 6px;margin-left:3px}
+.flash{animation:fl 1.6s}
+@keyframes fl{0%,60%{box-shadow:0 0 0 6px rgba(49,130,246,.35)}100%{box-shadow:0 0 0 0 transparent}}
+.sel{position:fixed;z-index:30;background:#191f28;border-radius:14px;padding:4px;display:flex;gap:2px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-family:Pretendard,sans-serif}
+.sel button{color:#fff;padding:9px 12px;font-size:14px;font-weight:600;border-radius:10px}
+.sel button:active{background:#333d4b}
+.stk{position:absolute;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;z-index:5}
+.stk.note{width:128px;background:#ffe66d;color:#4a3b00;padding:12px;border-radius:4px 4px 14px 4px;font-family:Pretendard,sans-serif;font-size:13px;line-height:1.5;box-shadow:0 5px 12px rgba(0,0,0,.15);transform:rotate(-2deg)}
+.stk.emo{font-size:40px;line-height:1}
+.stk .x{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;background:#333d4b;color:#fff;font-size:12px;display:none}
+.stk:hover .x,.stk.act .x{display:block}
+.rbar{display:flex;gap:8px;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
+.rbar button{flex:1;padding:13px;border-radius:14px;background:var(--bg);font-weight:600;font-size:14px}
+.rbar button.p{background:var(--blue);color:#fff}
+/* sheet */
+.dim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:none}
+.dim.on{display:block}
+.sheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,110%);width:100%;max-width:480px;background:var(--card);border-radius:26px 26px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));z-index:41;transition:transform .25s;max-height:82%;overflow-y:auto}
+.sheet.on{transform:translate(-50%,0)}
+.quote{background:var(--bg);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--sub);margin:10px 0 16px;line-height:1.6}
+.msg{display:flex;gap:10px;margin-bottom:14px}
+.bub{background:var(--bg);padding:10px 14px;border-radius:4px 16px 16px 16px;font-size:15px;line-height:1.5}
+.msg .nm{font-size:12px;color:var(--sub);margin-bottom:4px}
+.msg.me .bub{background:var(--blueL)}
+.emos{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:14px 0}
+.emos button{font-size:32px;padding:10px 0;border-radius:14px;background:var(--bg)}
+.li{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);width:100%;text-align:left}
+.li:last-child{border:0}
+.name{font-weight:700}.empty{text-align:center;padding:36px;color:var(--sub)}
+</style>
+</head>
+<body>
+<div id="app"><div class="scroll"><h1>불러오는 중…</h1></div></div>
+<div class="dim" id="dim"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+<script>
+const BOOKS=[{id:'little',t:'작은 아씨들',a:'루이자 메이 올콧',c:'#3182f6'},{id:'anne',t:'빨강머리 앤',a:'루시 모드 몽고메리',c:'#f04452'},{id:'demian',t:'데미안',a:'헤르만 헤세',c:'#6b7684'},{id:'prince',t:'어린 왕자',a:'생텍쥐페리',c:'#0fa573'},{id:'metamor',t:'변신',a:'프란츠 카프카',c:'#8b5cf6'}];
+const PAGES={32:['"크리스마스에 선물이 없으면 크리스마스가 아니잖아." 조는 양탄자에 누운 채 투덜거렸다.','사람은 누구나 사랑받고 싶어 한다. 그러나 사랑받는 방법보다 사랑하는 방법을 배우는 것이 더 어렵다.','메그는 낡은 장갑을 내려다보며 작게 한숨을 쉬었다.'],33:['"우리에겐 아빠와 엄마가 있고, 서로가 있잖아." 베스가 난롯가에서 말했다.','가난해도 마음만은 넉넉하게 지내자고 네 자매는 약속했다. 그 약속은 생각보다 오래 이어졌다.'],34:['에이미는 코를 만지작거리며 거울 앞에 섰다. 자기 코가 조금만 더 오똑하면 좋겠다고 생각했다.','조는 다락방에 올라가 이야기를 쓰기 시작했다. 펜 끝에서 이름 모를 세계가 열렸다.']};
+const ST=['읽는 중','잠시 쉬는 중','완독'],STC=['','rest','done'],COL=['#3182f6','#f5a524','#0fa573','#8b5cf6','#f04452'];
+const $=s=>document.querySelector(s),app=$('#app'),bk=id=>BOOKS.find(b=>b.id===id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+let db,user,myid,M=[],ANN=[],REP=[],STK=[],BKS=[],seenT=0,U={},tab='home',view=null,page=32,flash=null,openAnnId=null,timer;
+const S={tab:'home'};
+const nm=id=>id===myid?'나':(U[id]||'친구'),col=id=>COL[[...String(id)].reduce((a,c)=>a+c.charCodeAt(0),0)%COL.length];
+const av=(id,sz)=>`<div class="av" style="background:${col(id)};${sz?`width:${sz}px;height:${sz}px`:''}">${esc(nm(id)[0])}</div>`;
+const cover=b=>`<div class="cover" style="background:${b.c}">${b.t}</div>`;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?'방금':m<60?m+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전'};
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1800)}
+function sheet(h){$('#sheet').innerHTML=h;$('#sheet').classList.add('on');$('#dim').classList.add('on')}
+function closeSheet(){openAnnId=null;$('#sheet').classList.remove('on');$('#dim').classList.remove('on')}
+$('#dim').onclick=closeSheet;
+const wr=async(p,d)=>{try{await db.doc(p).set(d)}catch(e){toast('저장하지 못했어요. 권한을 확인해주세요')}};
+const del=async p=>{try{await db.doc(p).delete()}catch(e){}};
+async function names(){const ids=[...new Set([...M.map(m=>m.id),...ANN.map(a=>a.uid),...REP.map(r=>r.uid)])].filter(i=>i&&!U[i]);if(!ids.length)return;try{const ps=await user.profiles(ids);ids.forEach(i=>U[i]=(ps[i]&&ps[i].name)||'친구')}catch(e){}}
+const dat=s=>s.docs.map(d=>({id:d.id,...d.data()}));
+function upd(){clearTimeout(timer);timer=setTimeout(async()=>{await names();
+ const a=document.activeElement;if(view==='read'&&((a&&a.isContentEditable)||(getSelection()&&!getSelection().isCollapsed)))return;
+ render();if(openAnnId)refreshThread()},150)}
+async function init(){
+ try{db=await claude.use('db');user=await claude.use('user')}catch(e){}
+ if(!db||!user){app.innerHTML='<div class="scroll"><h1>로그인이 필요해요</h1><div class="sub">claude.ai에 로그인한 상태에서 초대 링크로 열어주세요.</div></div>';return}
+ myid=await user.id();
+ db.collection('members').onSnapshot(s=>{M=dat(s);upd()});
+ db.collection('ann').onSnapshot(s=>{ANN=dat(s);upd()});
+ db.collection('replies').onSnapshot(s=>{REP=dat(s);upd()});
+ db.collection('stk').onSnapshot(s=>{STK=dat(s);upd()});
+ db.collection('books').onSnapshot(s=>{BKS=dat(s);upd()});
+ db.collection('data/users/'+myid).doc('seen').onSnapshot(s=>{seenT=s.exists?(s.data().t||0):0;upd()});
+ if(!M.find(m=>m.id===myid))setTimeout(()=>{if(!M.find(m=>m.id===myid))wr('members/'+myid,{pos:{},st:0,t:Date.now()})},2500);
+ render()}
+const me=()=>M.find(m=>m.id===myid)||{pos:{},st:0};
+const notif=()=>REP.filter(r=>r.uid!==myid&&r.t>seenT).sort((a,b)=>b.t-a.t);
+const markSeen=()=>wr('data/users/'+myid+'/seen',{t:Date.now()});
+const reps=id=>REP.filter(r=>r.ann===id).sort((a,b)=>a.t-b.t);
+
+function render(){
+ if(!db)return;if(view==='read')return renderReader();
+ const T=[['home','🏠','홈'],['lib','📚','도서관'],['mine','🔖','내 서재'],['fr','👥','친구']];
+ let h='<div class="scroll">'+({home,lib,mine,fr:friends}[tab])()+'</div><div class="tabs">'+T.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()"><span class="ic">${t[1]}</span>${t[2]}</button>`).join('')+'</div>';
+ const q=$('#q'),v=q&&q.value;app.innerHTML=h;if(v&&$('#q'))$('#q').value=v}
+function home(){
+ const n=notif();let h='<h1>오늘도 같이 읽어요</h1>';
+ if(n.length){const r=n[0],a=ANN.find(x=>x.id===r.ann);if(a)h+=`<button class="alert" onclick="openAnn('${a.id}')"><b>🔔 ${esc(nm(r.uid))}님이 ${a.page}페이지에 새로운 코멘트를 남겼어요${n.length>1?' 외 '+(n.length-1)+'개':''}</b><span>눌러서 바로 확인하기</span></button>`}
+ h+='<h2>우리의 독서 현황</h2>';
+ if(!BKS.length)h+='<div class="card empty">아직 함께 읽는 책이 없어요.<br>도서관에서 책을 골라 공유해보세요.</div>';
+ BKS.forEach(b0=>{const b=bk(b0.id);if(!b)return;h+=`<div class="card"><div class="row">${cover(b)}<div class="grow"><div style="font-weight:700;font-size:18px">${b.t}</div><div class="sub">${M.length}명이 함께 읽는 중</div></div></div>`;
+  M.forEach(m=>{const p=(m.pos||{})[b.id]||1,s=m.st||0;h+=`<div style="margin-top:14px" class="row">${av(m.id,30)}<div class="grow"><div style="font-weight:600">${esc(nm(m.id))} · ${p}페이지</div><div class="bar"><i style="width:${Math.min(100,p*2)}%;background:${col(m.id)}"></i></div></div>${m.id===myid?`<button class="chip ${STC[s]}" onclick="cyc()">${ST[s]}</button>`:`<span class="chip ${STC[s]}">${ST[s]}</span>`}</div>`});
+  h+=`<button class="btn" style="margin-top:18px" onclick="openBook('${b.id}')">이어 읽기</button></div>`});
+ const cs=REP.slice().sort((a,b)=>b.t-a.t).slice(0,3);
+ h+='<h2>최근 남긴 코멘트</h2>'+(cs.length?cs.map(r=>`<button class="card" style="display:block;width:100%;text-align:left" onclick="openAnn('${r.ann}')"><div style="line-height:1.5">"${esc(r.m)}"</div><div class="sub" style="margin-top:8px">${esc(nm(r.uid))} · ${ago(r.t)}${r.uid!==myid&&r.t>seenT?' · <b style="color:var(--blue)">새 댓글</b>':''}</div></button>`).join(''):'<div class="sub">아직 코멘트가 없어요</div>');
+ return h}
+async function cyc(){const m=me();await wr('members/'+myid,{...m,id:undefined,pos:m.pos||{},st:((m.st||0)+1)%3})}
+function lib(){return '<h1>도서관</h1><div class="sub" style="margin-bottom:14px">저작권이 만료된 책만 모았어요</div><input id="q" placeholder="책 제목이나 작가를 검색해보세요" oninput="filt()"><div id="bl" style="margin-top:14px">'+bl('')+'</div>'}
+function bl(q){return '<div class="card" style="padding:6px 20px">'+BOOKS.filter(b=>(b.t+b.a).includes(q)).map(b=>`<button class="li" onclick="share('${b.id}')">${cover(b)}<div class="grow"><div style="font-weight:700">${b.t}</div><div class="sub">${b.a}</div></div><span class="chip">${BKS.find(x=>x.id===b.id)?'공유 중':'함께 읽기'}</span></button>`).join('')+'</div>'}
+function filt(){$('#bl').innerHTML=bl($('#q').value)}
+async function share(id){if(!BKS.find(x=>x.id===id))await wr('books/'+id,{by:myid,t:Date.now()});toast('모두에게 책을 공유했어요');tab='home';render()}
+function mine(){const r=BKS.filter(b=>bk(b.id)),st=me().st||0;
+ return '<h1>내 서재</h1><h2>읽는 책</h2>'+(st<2&&r.length?r.map(row).join(''):'<div class="sub">읽는 책이 없어요</div>')+'<h2>완독한 책</h2>'+(st===2&&r.length?r.map(row).join(''):'<div class="sub">홈에서 독서 상태를 눌러 완독으로 바꿀 수 있어요</div>')}
+function row(b0){const b=bk(b0.id),p=(me().pos||{})[b.id]||1;return `<button class="card row" style="width:100%;text-align:left" onclick="openBook('${b.id}')">${cover(b)}<div class="grow"><div style="font-weight:700">${b.t}</div><div class="sub">${p}페이지</div></div></button>`}
+function fr(){return friends()}
+function friends(){return `<h1>친구</h1><div class="card"><div style="font-weight:700;margin-bottom:6px">친구 초대하기</div><div class="sub" style="line-height:1.6">화면 상단의 공유 버튼에서 친구를 <b>편집 가능</b> 권한으로 초대하세요. 친구가 이 앱을 열면 자동으로 목록에 나타나요.</div></div><h2>함께 읽는 친구 ${M.length}명</h2><div class="card" style="padding:6px 20px">${M.map(m=>`<div class="li">${av(m.id)}<div class="grow" style="font-weight:600">${esc(nm(m.id))}${m.id===myid?' (나)':''}</div><span class="chip ${STC[m.st||0]}">${ST[m.st||0]}</span></div>`).join('')||'<div class="empty">아직 아무도 없어요</div>'}</div>`}
+/* reader */
+function openBook(id){if(id!=='little'){toast('이 책의 본문은 준비 중이에요');return}view='read';page=(me().pos||{}).little||32;if(!PAGES[page])page=32;render()}
+function openAnn(id){const a=ANN.find(x=>x.id===id);if(!a)return;view='read';page=a.page;flash=id;markSeen();render()}
+function paraHTML(pg,i){const t=PAGES[pg][i],as=ANN.filter(a=>a.page===pg&&a.p===i).sort((a,b)=>a.s-b.s);let o='',c=0;
+ as.forEach(a=>{if(a.s<c)return;o+=esc(t.slice(c,a.s));const x=esc(t.slice(a.s,a.e));
+  if(a.type==='c')o+=`<span class="cm${flash===a.id?' flash':''}" onclick="openAnn2('${a.id}')">${x}<sup>${reps(a.id).length}</sup></span>`;
+  else if(a.type==='h')o+=`<mark>${x}</mark>`;else o+=`<span class="ul">${x}</span>`;c=a.e});
+ return o+esc(t.slice(c))}
+function stkH(s){const mine=s.uid===myid;return `<div class="stk ${s.kind==='note'?'note':'emo'}" data-id="${s.id}" style="left:${s.x}%;top:${s.y}%">${s.kind==='note'?`<div class="sub" style="font-size:11px;color:#8a6d00">${esc(nm(s.uid))}</div><div ${mine?'contenteditable="true"':''} onblur="noteTx('${s.id}',this.textContent)" style="outline:0;min-height:36px">${esc(s.text)}</div>`:s.emoji}${mine?`<button class="x" onclick="delS('${s.id}')">✕</button>`:''}</div>`}
+function renderReader(){
+ const pgs=Object.keys(PAGES).map(Number),i=pgs.indexOf(page);
+ app.innerHTML=`<div class="top"><button onclick="leave()">←</button><div class="t">작은 아씨들</div><button onclick="leave()">🏠</button></div>
+ <div class="scroll" style="padding:0 0 8px"><div class="page" id="pg"><div class="pno">PAGE ${String(page).padStart(3,'0')}</div>${PAGES[page].map((_,k)=>`<p data-p="${k}">${paraHTML(page,k)}</p>`).join('')}${STK.filter(s=>s.page===page).map(stkH).join('')}</div>
+ <div class="row" style="justify-content:space-between;padding:6px 20px"><button class="chip" ${i?'':'disabled style="opacity:.3"'} onclick="go(${i-1})">이전</button><span class="sub">${i+1} / ${pgs.length}</span><button class="chip" ${i<pgs.length-1?'':'disabled style="opacity:.3"'} onclick="go(${i+1})">다음</button></div></div>
+ <div class="rbar"><button onclick="addNote()">📝 포스트잇</button><button onclick="stickerSheet()">🌟 스티커</button><button class="p" onclick="toast('문장을 드래그해서 선택해보세요')">💬 코멘트</button></div>`;
+ document.querySelectorAll('.stk').forEach(dragInit);
+ if(flash){const f=document.querySelector('.flash');if(f)f.scrollIntoView({block:'center'});const id=flash;flash=null;setTimeout(()=>openAnn2(id),500)}}
+async function go(i){page=Object.keys(PAGES).map(Number)[i];const m=me();await wr('members/'+myid,{pos:{...(m.pos||{}),little:page},st:m.st||0,t:Date.now()});renderReader()}
+function leave(){view=null;render()}
+let selInfo=null;
+document.addEventListener('selectionchange',()=>{const old=$('.sel'),s=getSelection();
+ if(view!=='read'||!s.rangeCount||s.isCollapsed){if(old)old.remove();selInfo=null;return}
+ const r=s.getRangeAt(0),n=r.startContainer.nodeType===3?r.startContainer.parentElement:r.startContainer,p=n.closest&&n.closest('p[data-p]');
+ if(!p||!p.contains(r.endContainer))return;
+ const pre=document.createRange();pre.selectNodeContents(p);pre.setEnd(r.startContainer,r.startOffset);const st=pre.toString().length,tx=r.toString();
+ selInfo={p:+p.dataset.p,s:st,e:st+tx.length,text:tx};if(old)old.remove();
+ const b=r.getBoundingClientRect(),d=document.createElement('div');d.className='sel';d.style.top=Math.max(8,b.top-56)+'px';d.style.left=Math.min(innerWidth-230,Math.max(8,b.left))+'px';
+ d.innerHTML='<button data-a="c">💬 코멘트</button><button data-a="h">형광펜</button><button data-a="u">밑줄</button>';
+ d.onmousedown=e=>e.preventDefault();d.ontouchstart=e=>e.preventDefault();
+ d.onclick=e=>{const a=e.target.dataset.a;if(!a||!selInfo)return;const si=selInfo;getSelection().removeAllRanges();d.remove();mk(a,si)};document.body.appendChild(d)});
+async function mk(a,si){
+ if(ANN.some(x=>x.page===page&&x.p===si.p&&x.s<si.e&&si.s<x.e)){toast('이미 표시된 문장이에요');return}
+ const id=uid(),o={page,p:si.p,s:si.s,e:si.e,text:si.text,type:a,uid:myid,t:Date.now()};
+ if(a==='c'){newAnn=[id,o];commentSheet(id,o)}else{await wr('ann/'+id,o);toast(a==='h'?'형광펜을 칠했어요':'밑줄을 그었어요')}}
+let newAnn=null;
+function openAnn2(id){commentSheet(id,ANN.find(x=>x.id===id))}
+function thHTML(id){return reps(id).map(m=>`<div class="msg ${m.uid===myid?'me':''}">${av(m.uid,32)}<div><div class="nm">${esc(nm(m.uid))} · ${ago(m.t)}</div><div class="bub">${esc(m.m)}</div></div></div>`).join('')}
+function commentSheet(id,a){if(!a)return;openAnnId=id;const has=reps(id).length;
+ sheet(`<div class="row"><div style="font-weight:700;font-size:18px" class="grow">${has?'문장 속 대화':'코멘트 달기'}</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="quote">"${esc(a.text)}"</div><div id="th">${thHTML(id)}</div>
+ <textarea id="ct" rows="2" placeholder="${has?'답글을 입력하세요':'이 문장에 대한 생각을 남겨보세요'}"></textarea><button class="btn" style="margin-top:12px" onclick="postC('${id}')">${has?'답글 달기':'코멘트 달기'}</button>`);if(!ANN.find(x=>x.id===id))openAnnId=null;if(has)markSeen()}
+function refreshThread(){const t=$('#th');if(t)t.innerHTML=thHTML(openAnnId)}
+async function postC(id){const v=$('#ct').value.trim();if(!v)return toast('내용을 입력해주세요');
+ if(newAnn&&newAnn[0]===id){await wr('ann/'+id,newAnn[1]);newAnn=null}
+ await wr('replies/'+uid(),{ann:id,uid:myid,m:v,t:Date.now()});closeSheet();toast('코멘트를 남겼어요')}
+/* stickies */
+async function addNote(){await wr('stk/'+uid(),{page,kind:'note',x:25,y:30,text:'메모를 적어보세요',uid:myid})}
+function stickerSheet(){sheet('<div style="font-weight:700;font-size:20px">스티커 붙이기</div><div class="emos">'+['❤️','😂','🥹','⭐','🔥','📌','🌷','👏','💭','🎀'].map(e=>`<button onclick="addSt('${e}')">${e}</button>`).join('')+'</div>')}
+async function addSt(e){closeSheet();await wr('stk/'+uid(),{page,kind:'emo',emoji:e,x:60,y:20,uid:myid})}
+async function noteTx(id,t){const s=STK.find(x=>x.id===id);if(s&&s.text!==t)await wr('stk/'+id,{...s,id:undefined,text:t})}
+const delS=id=>del('stk/'+id);
+function dragInit(el){const s=STK.find(x=>x.id===el.dataset.id);if(!s||s.uid!==myid)return;
+ el.addEventListener('pointerdown',e=>{if(e.target.isContentEditable||e.target.className==='x')return;
+  const pr=$('#pg').getBoundingClientRect(),er=el.getBoundingClientRect(),dx=e.clientX-er.left,dy=e.clientY-er.top;el.setPointerCapture(e.pointerId);
+  const mv=ev=>{el.style.left=Math.max(0,Math.min(85,(ev.clientX-dx-pr.left)/pr.width*100))+'%';el.style.top=Math.max(0,Math.min(92,(ev.clientY-dy-pr.top)/pr.height*100))+'%'};
+  const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);wr('stk/'+s.id,{...s,id:undefined,x:parseFloat(el.style.left),y:parseFloat(el.style.top)})};
+  el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up)})}
+init();
+</script>
+</body>
+</html>
