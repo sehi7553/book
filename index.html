@@ -289,18 +289,18 @@ function latestBook(){const ids=myBookIds();if(!ids.length)return null;const las
 function bookComments(bookId){const ids=new Set(ANN.filter(a=>bookOfAnn(a)===bookId).map(a=>a.id));return REP.filter(r=>ids.has(r.ann)).sort((a,b)=>b.t-a.t)}
 function commentRow(r){return `<button class="li" onclick="openAnn('${r.ann}')"><div class="grow"><div style="line-height:1.5">"${esc(r.m)}"</div><div class="sub" style="margin-top:4px">${esc(nm(r.uid))} · ${ago(r.t)}</div></div></button>`}
 function remember(id){const m=M.find(x=>x.id===myid);if(!m)return;m.last=id;m.lastT=Date.now();wr('members/'+myid,{...m,id:undefined,last:id,lastT:m.lastT})}
-function statusBoard(){const books=myBookIds().filter(id=>bookSt(me(),id)<2);if(!books.length)return '<div class="sub">같이 읽는 책이 없어요</div>';
- return books.map(id=>{const b=bk(id);if(!b)return '';const rs=readers(id);let h=`<div class="card"><div class="row" style="align-items:flex-start">${cover(b)}<div class="grow"><div class="row ttlrow"><div class="ttl" style="font-size:18px">${esc(b.t)}</div><button class="iconbtn" aria-label="더보기" onclick="readMenu('${b.id}')">${ico('more')}</button></div><div class="sub">${rs.length>1?rs.length+'명이 함께 읽는 중':'혼자 읽는 중'}</div></div></div>`;
-  rs.forEach(m=>{const p=(m.pos||{})[b.id]||1,s=bookSt(m,b.id);h+=`<div style="margin-top:14px" class="row">${av(m.id,30)}<div class="grow"><div style="font-weight:600">${esc(nm(m.id))} · ${p}페이지</div><div class="bar"><i style="width:${Math.min(100,p*2)}%;background:${col(m.id)}"></i></div></div><span class="chip ${STC[s]}">${ST[s]}</span></div>`});
-  return h+`<button class="btn" style="margin-top:18px" onclick="openBook('${b.id}')">이어 읽기</button></div>`}).join('')}
+function readCard(id,menu){const b=bk(id);if(!b)return '';const rs=readers(id);let h=`<div class="card"><div class="row"${menu?' style="align-items:flex-start"':''}>${cover(b)}<div class="grow">${menu?`<div class="row ttlrow"><div class="ttl" style="font-size:18px">${esc(b.t)}</div><button class="iconbtn" aria-label="더보기" onclick="readMenu('${b.id}')">${ico('more')}</button></div>`:`<div style="font-weight:700;font-size:18px">${esc(b.t)}</div>`}<div class="sub">${rs.length>1?rs.length+'명이 함께 읽는 중':'혼자 읽는 중'}</div></div></div>`;
+ rs.forEach(m=>{const p=(m.pos||{})[b.id]||1,s=bookSt(m,b.id);h+=`<div style="margin-top:14px" class="row">${av(m.id,30)}<div class="grow"><div style="font-weight:600">${esc(nm(m.id))} · ${p}페이지</div><div class="bar"><i style="width:${Math.min(100,p*2)}%;background:${col(m.id)}"></i></div></div><span class="chip ${STC[s]}">${ST[s]}</span></div>`});
+ return h+`<button class="btn" style="margin-top:18px" onclick="openBook('${b.id}')">이어 읽기</button></div>`}
+function statusBoard(){const books=myBookIds().filter(id=>bookSt(me(),id)<2);if(!books.length)return '<div class="sub">같이 읽는 책이 없어요</div>';return books.map(id=>readCard(id,1)).join('')}
 function home(){
  const n=notif().filter(()=>hasBook(myid,'little'));
  let h=`<div class="head"><h1>오늘도 같이 읽어요</h1><button class="iconbtn bell" aria-label="최근 코멘트" onclick="commentList()">${ico('bell')}${n.length?`<span class="dot">${n.length>9?'9+':n.length}</span>`:''}</button></div>`;
  if(myid&&me().code&&!me().pass)h+=`<button class="alert" onclick="passSheet()"><b>비밀번호를 만들어 주세요</b><span>다른 기기에서도 이 아이디로 이어볼 수 있어요.</span></button>`;
- const id=latestBook(),b=id&&bk(id);
- if(!b)return h+'<div class="card empty">아직 읽는 책이 없어요.<br>도서관에서 책을 골라 보세요.</div>';
+ const id=latestBook();
+ if(!id)return h+'<div class="card empty">아직 읽는 책이 없어요.<br>도서관에서 책을 골라 보세요.</div>';
  const cs=bookComments(id).slice(0,3);
- h+=`<div class="card"><div class="row" style="align-items:flex-start">${cover(b)}<div class="grow"><div style="font-weight:700;font-size:18px">${esc(b.t)}</div><div class="sub">${esc(b.a)}</div><div class="sub" style="margin-top:6px">${esc(b.g||'')} · ${b.y} · ${esc(b.n||'')}</div></div></div><div style="margin-top:12px;line-height:1.65">${esc(b.d||'')}</div><button class="btn" style="margin-top:16px" onclick="openBook('${b.id}')">이어 읽기</button></div>`;
+ h+=readCard(id);
  h+=`<h2>코멘트</h2><div class="card" style="padding:4px 16px">${cs.length?cs.map(commentRow).join(''):'<div class="empty">아직 코멘트가 없어요</div>'}</div>`;
  return h}
 function commentList(){const cs=hasBook(myid,'little')?REP.slice().sort((a,b)=>b.t-a.t).slice(0,12):[];
