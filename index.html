@@ -81,6 +81,11 @@ textarea{width:100%;font:inherit;padding:14px;border-radius:14px;border:1.5px so
 .sheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,110%);width:100%;max-width:480px;background:var(--card);border-radius:26px 26px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));z-index:41;transition:transform .25s;max-height:82%;overflow-y:auto}
 .sheet.on{transform:translate(-50%,0)}
 .quote{background:var(--bg);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--sub);margin:10px 0 16px;line-height:1.6}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 4px}
+.facts div{background:var(--bg);border-radius:14px;padding:10px 12px}
+.facts div:first-child{grid-column:1 / -1}
+.facts span{display:block;font-size:12px;color:var(--sub);margin-bottom:2px}
+.facts b{font-size:15px;font-weight:700}
 .msg{display:flex;gap:10px;margin-bottom:14px}
 .bub{background:var(--bg);padding:10px 14px;border-radius:4px 16px 16px 16px;font-size:15px;line-height:1.5}
 .msg .nm{font-size:12px;color:var(--sub);margin-bottom:4px}
@@ -98,7 +103,7 @@ textarea{width:100%;font:inherit;padding:14px;border-radius:14px;border:1.5px so
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast"></div>
 <script>
-const BOOKS=[{id:'little',t:'작은 아씨들',a:'루이자 메이 올콧',c:'#3182f6',d:'전쟁통에 집을 지키는 마치 네 자매가 서로의 부족함을 끌어안으며 자라나는 이야기예요.'},{id:'anne',t:'빨강머리 앤',a:'루시 모드 몽고메리',c:'#f04452',d:'초록 지붕 집에 오게 된 빨간 머리 앤이 상상과 말실수로 마을을 물들이는 이야기예요.'},{id:'demian',t:'데미안',a:'헤르만 헤세',c:'#6b7684',d:'싱클레어가 데미안을 만나, 남이 정해 준 삶 대신 자기 세계를 찾아가는 이야기예요.'},{id:'prince',t:'어린 왕자',a:'생텍쥐페리',c:'#0fa573',d:'사막에 떨어진 조종사가 작은 별에서 온 왕자에게 듣는, 길들임과 마음의 이야기예요.'},{id:'metamor',t:'변신',a:'프란츠 카프카',c:'#8b5cf6',d:'어느 아침 벌레가 되어 버린 그레고르와, 그 방을 두고 흔들리는 가족의 이야기예요.'}];
+const BOOKS=[{id:'little',t:'작은 아씨들',a:'루이자 메이 올콧',c:'#3182f6',g:'성장소설',y:1868,n:'약 960쪽',d:'전쟁통에 집을 지키는 마치 네 자매가 서로의 부족함을 끌어안으며 자라나는 이야기예요.'},{id:'anne',t:'빨강머리 앤',a:'루시 모드 몽고메리',c:'#f04452',g:'성장소설',y:1908,n:'약 480쪽',d:'초록 지붕 집에 오게 된 빨간 머리 앤이 상상과 말실수로 마을을 물들이는 이야기예요.'},{id:'demian',t:'데미안',a:'헤르만 헤세',c:'#6b7684',g:'성장소설',y:1919,n:'약 240쪽',d:'싱클레어가 데미안을 만나, 남이 정해 준 삶 대신 자기 세계를 찾아가는 이야기예요.'},{id:'prince',t:'어린 왕자',a:'생텍쥐페리',c:'#0fa573',g:'철학 동화',y:1943,n:'약 130쪽',d:'사막에 떨어진 조종사가 작은 별에서 온 왕자에게 듣는, 길들임과 마음의 이야기예요.'},{id:'metamor',t:'변신',a:'프란츠 카프카',c:'#8b5cf6',g:'단편소설',y:1915,n:'약 140쪽',d:'어느 아침 벌레가 되어 버린 그레고르와, 그 방을 두고 흔들리는 가족의 이야기예요.'}];
 const PAGES={32:['"크리스마스에 선물이 없으면 크리스마스가 아니잖아." 조는 양탄자에 누운 채 투덜거렸다.','사람은 누구나 사랑받고 싶어 한다. 그러나 사랑받는 방법보다 사랑하는 방법을 배우는 것이 더 어렵다.','메그는 낡은 장갑을 내려다보며 작게 한숨을 쉬었다.'],33:['"우리에겐 아빠와 엄마가 있고, 서로가 있잖아." 베스가 난롯가에서 말했다.','가난해도 마음만은 넉넉하게 지내자고 네 자매는 약속했다. 그 약속은 생각보다 오래 이어졌다.'],34:['에이미는 코를 만지작거리며 거울 앞에 섰다. 자기 코가 조금만 더 오똑하면 좋겠다고 생각했다.','조는 다락방에 올라가 이야기를 쓰기 시작했다. 펜 끝에서 이름 모를 세계가 열렸다.']};
 const ST=['읽는 중','잠시 쉬는 중','완독'],STC=['','rest','done'],COL=['#3182f6','#f5a524','#0fa573','#8b5cf6','#f04452'];
 const $=s=>document.querySelector(s),app=$('#app'),bk=id=>BOOKS.find(b=>b.id===id);
@@ -206,9 +211,9 @@ function home(){
  return h}
 async function cyc(){const m=me();await wr('members/'+myid,{...m,id:undefined,pos:m.pos||{},st:((m.st||0)+1)%3,code:m.code})}
 function lib(){return '<h1>도서관</h1><div class="card"><div style="font-weight:700;margin-bottom:8px">공유 코드로 책 받기</div><div class="row"><input id="bcode" maxlength="6" placeholder="책 공유 코드" style="text-transform:uppercase"><button class="btn" style="width:auto;padding:15px 18px" onclick="joinBook()">받기</button></div></div><div class="sub" style="margin:14px 0">저작권이 만료된 책만 모았어요</div><input id="q" placeholder="책 제목이나 작가를 검색해보세요" oninput="filt()"><div id="bl" style="margin-top:14px">'+bl('')+'</div>'}
-function bl(q){return '<div class="card" style="padding:6px 20px">'+BOOKS.filter(b=>(b.t+b.a).includes(q)).map(b=>{const mine=hasBook(myid,b.id);return `<button class="li" onclick="bookInfo('${b.id}')">${cover(b)}<div class="grow"><div style="font-weight:700">${b.t}</div><div class="sub">${b.a}</div></div><span class="chip">${mine?'내 서재':'고르기'}</span></button>`}).join('')+'</div>'}
+function bl(q){return '<div class="card" style="padding:6px 20px">'+BOOKS.filter(b=>(b.t+b.a+(b.g||'')).includes(q)).map(b=>{const mine=hasBook(myid,b.id);return `<button class="li" onclick="bookInfo('${b.id}')">${cover(b)}<div class="grow"><div style="font-weight:700">${b.t}</div><div class="sub">${b.a}</div></div><span class="chip">${mine?'내 서재':'고르기'}</span></button>`}).join('')+'</div>'}
 function bookInfo(id){const b=bk(id);if(!b)return;
- sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">책 정보</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="row" style="align-items:flex-start;margin-top:16px">${cover(b,1)}<div class="grow"><div style="font-weight:700;font-size:20px">${esc(b.t)}</div><div class="sub" style="margin-top:4px">${esc(b.a)}</div></div></div><div class="quote">${esc(b.d||'')}</div><button class="btn" onclick="readAlone('${id}')">${hasBook(myid,id)?'내 서재로 가기':'서재에 담기'}</button>`)}
+ sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">책 정보</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="row" style="align-items:flex-start;margin-top:16px">${cover(b,1)}<div class="grow"><div style="font-weight:700;font-size:20px">${esc(b.t)}</div><div class="sub" style="margin-top:4px">${esc(b.a)}</div></div></div><div class="facts"><div><span>장르</span><b>${esc(b.g||'')}</b></div><div><span>분량</span><b>${esc(b.n||'')}</b></div><div><span>처음 나온 해</span><b>${b.y}년</b></div></div><div class="sub" style="margin:8px 0 12px">쪽수는 한국어 완역본마다 조금씩 달라요.</div><div class="quote">${esc(b.d||'')}</div><button class="btn" onclick="readAlone('${id}')">${hasBook(myid,id)?'내 서재로 가기':'서재에 담기'}</button>`)}
 function flyToShelf(src){if(!src||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const r=src.getBoundingClientRect(),fly=src.cloneNode(true);fly.removeAttribute('id');fly.classList.add('fly');
  fly.style.left=r.left+'px';fly.style.top=r.top+'px';fly.style.width=r.width+'px';fly.style.height=r.height+'px';document.body.appendChild(fly);
  const tab=document.querySelector('.tabs button:nth-child(3)'),t=tab?tab.getBoundingClientRect():{left:innerWidth*.62,top:innerHeight-52,width:48,height:40};
