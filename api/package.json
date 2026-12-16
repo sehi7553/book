@@ -1,0 +1,9 @@
+{
+  "name": "book-room",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@neon/functions": "^0.8.0",
+    "pg": "^8.16.0"
+  }
+}

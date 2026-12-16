@@ -111,10 +111,31 @@ const dat=s=>s.docs.map(d=>({id:d.id,...d.data()}));
 function upd(){clearTimeout(timer);timer=setTimeout(async()=>{await names();
  const a=document.activeElement;if(view==='read'&&((a&&a.isContentEditable)||(getSelection()&&!getSelection().isCollapsed)))return;
  render();if(openAnnId)refreshThread()},150)}
-async function init(){
- try{db=await claude.use('db');user=await claude.use('user')}catch(e){}
- if(!db||!user){app.innerHTML='<div class="scroll"><h1>로그인이 필요해요</h1><div class="sub">claude.ai에 로그인한 상태에서 초대 링크로 열어주세요.</div></div>';return}
- myid=await user.id();
+const API='https://br-late-dew-bi8aikyy-bookapi.compute.c-5.ap-southeast-1.aws.neon.tech/';
+function sharedBackend(my,myName){
+ const store={},names={},colL={},docL={};let gen=0;
+ const clone=v=>JSON.parse(JSON.stringify(v??{}));
+ const docsOf=col=>Object.entries(store[col]||{}).map(([id,data])=>({id,data:()=>clone(data)}));
+ function emit(){
+  Object.keys(colL).forEach(col=>(colL[col]||[]).forEach(fn=>fn({docs:docsOf(col)})));
+  Object.keys(docL).forEach(path=>{const i=path.lastIndexOf('/'),col=path.slice(0,i),id=path.slice(i+1),data=store[col]&&store[col][id];
+   (docL[path]||[]).forEach(fn=>fn({exists:!!data,data:()=>data?clone(data):{}}))})}
+ function apply(doc){
+  const cols=doc.cols||{};
+  Object.keys(store).forEach(k=>{if(!cols[k])delete store[k]});
+  Object.entries(cols).forEach(([col,rows])=>{store[col]={};Object.entries(rows||{}).forEach(([id,data])=>{store[col][id]=data})});
+  Object.keys(names).forEach(k=>delete names[k]);Object.assign(names,doc.names||{});emit()}
+ async function pull(){const n=++gen;const r=await fetch(API);if(!r.ok)throw new Error('load');const doc=await r.json();if(n!==gen)return;apply(doc)}
+ async function post(body){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error('save');gen++;apply(await r.json())}
+ const api=path=>({
+  async set(data){const clean={};Object.entries(data||{}).forEach(([k,v])=>{if(v!==undefined)clean[k]=v});await post({op:'set',path,data:clean})},
+  async delete(){await post({op:'del',path})},
+  onSnapshot(fn){(docL[path]||=[]).push(fn);const i=path.lastIndexOf('/'),col=path.slice(0,i),id=path.slice(i+1),data=store[col]&&store[col][id];fn({exists:!!data,data:()=>data?clone(data):{}})}
+ });
+ const db={collection(name){return{onSnapshot(fn){(colL[name]||=[]).push(fn);fn({docs:docsOf(name)})},doc(id){return api(name+'/'+id)}}},doc:api};
+ const user={async id(){return my},async profiles(ids){const out={};ids.forEach(i=>{out[i]={name:i===my?myName:(names[i]||'친구')}});return out}};
+ return{db,user,pull,post}}
+function boot(){
  db.collection('members').onSnapshot(s=>{M=dat(s);upd()});
  db.collection('ann').onSnapshot(s=>{ANN=dat(s);upd()});
  db.collection('replies').onSnapshot(s=>{REP=dat(s);upd()});
@@ -123,6 +144,18 @@ async function init(){
  db.collection('data/users/'+myid).doc('seen').onSnapshot(s=>{seenT=s.exists?(s.data().t||0):0;upd()});
  if(!M.find(m=>m.id===myid))setTimeout(()=>{if(!M.find(m=>m.id===myid))wr('members/'+myid,{pos:{},st:0,t:Date.now()})},2500);
  render()}
+function askName(){app.innerHTML='<div class="scroll"><h1>같이 읽어요</h1><div class="sub" style="margin-bottom:16px">친구에게 보일 이름을 적어주세요. 이 페이지 링크를 보내면 함께 읽을 수 있어요.</div><input id="nm" maxlength="20" placeholder="이름"><button class="btn" id="join" style="margin-top:12px">시작하기</button></div>';
+ const go=()=>{const name=$('#nm').value.trim();if(!name)return toast('이름을 입력해주세요');localStorage.setItem('book-name',name);startShared(name)};
+ $('#join').onclick=go;$('#nm').onkeydown=e=>{if(e.key==='Enter')go()}}
+async function startShared(name){
+ let id=localStorage.getItem('book-id');if(!id){id=uid();localStorage.setItem('book-id',id)}
+ const s=sharedBackend(id,name);db=s.db;user=s.user;myid=id;
+ try{await s.post({op:'name',id,name})}catch(e){app.innerHTML='<div class="scroll"><h1>연결하지 못했어요</h1><div class="sub">잠시 뒤 다시 열어주세요.</div></div>';return}
+ boot();setInterval(()=>s.pull().catch(()=>{}),2000)}
+async function init(){
+ try{db=await claude.use('db');user=await claude.use('user')}catch(e){}
+ if(db&&user){myid=await user.id();boot();return}
+ const saved=localStorage.getItem('book-name');if(saved)startShared(saved);else askName()}
 const me=()=>M.find(m=>m.id===myid)||{pos:{},st:0};
 const notif=()=>REP.filter(r=>r.uid!==myid&&r.t>seenT).sort((a,b)=>b.t-a.t);
 const markSeen=()=>wr('data/users/'+myid+'/seen',{t:Date.now()});
@@ -132,7 +165,9 @@ function render(){
  if(!db)return;if(view==='read')return renderReader();
  const T=[['home','🏠','홈'],['lib','📚','도서관'],['mine','🔖','내 서재'],['fr','👥','친구']];
  let h='<div class="scroll">'+({home,lib,mine,fr:friends}[tab])()+'</div><div class="tabs">'+T.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()"><span class="ic">${t[1]}</span>${t[2]}</button>`).join('')+'</div>';
- const q=$('#q'),v=q&&q.value;app.innerHTML=h;if(v&&$('#q'))$('#q').value=v}
+ const q=$('#q'),v=q&&q.value,focused=q&&document.activeElement===q,caret=focused?q.selectionStart:null;
+ app.innerHTML=h;
+ if(v&&$('#q')){$('#q').value=v;filt();if(focused){$('#q').focus();$('#q').setSelectionRange(caret,caret)}}}
 function home(){
  const n=notif();let h='<h1>오늘도 같이 읽어요</h1>';
  if(n.length){const r=n[0],a=ANN.find(x=>x.id===r.ann);if(a)h+=`<button class="alert" onclick="openAnn('${a.id}')"><b>🔔 ${esc(nm(r.uid))}님이 ${a.page}페이지에 새로운 코멘트를 남겼어요${n.length>1?' 외 '+(n.length-1)+'개':''}</b><span>눌러서 바로 확인하기</span></button>`}
@@ -153,7 +188,8 @@ function mine(){const r=BKS.filter(b=>bk(b.id)),st=me().st||0;
  return '<h1>내 서재</h1><h2>읽는 책</h2>'+(st<2&&r.length?r.map(row).join(''):'<div class="sub">읽는 책이 없어요</div>')+'<h2>완독한 책</h2>'+(st===2&&r.length?r.map(row).join(''):'<div class="sub">홈에서 독서 상태를 눌러 완독으로 바꿀 수 있어요</div>')}
 function row(b0){const b=bk(b0.id),p=(me().pos||{})[b.id]||1;return `<button class="card row" style="width:100%;text-align:left" onclick="openBook('${b.id}')">${cover(b)}<div class="grow"><div style="font-weight:700">${b.t}</div><div class="sub">${p}페이지</div></div></button>`}
 function fr(){return friends()}
-function friends(){return `<h1>친구</h1><div class="card"><div style="font-weight:700;margin-bottom:6px">친구 초대하기</div><div class="sub" style="line-height:1.6">화면 상단의 공유 버튼에서 친구를 <b>편집 가능</b> 권한으로 초대하세요. 친구가 이 앱을 열면 자동으로 목록에 나타나요.</div></div><h2>함께 읽는 친구 ${M.length}명</h2><div class="card" style="padding:6px 20px">${M.map(m=>`<div class="li">${av(m.id)}<div class="grow" style="font-weight:600">${esc(nm(m.id))}${m.id===myid?' (나)':''}</div><span class="chip ${STC[m.st||0]}">${ST[m.st||0]}</span></div>`).join('')||'<div class="empty">아직 아무도 없어요</div>'}</div>`}
+function friends(){return `<h1>친구</h1><div class="card"><div style="font-weight:700;margin-bottom:6px">친구 초대하기</div><div class="sub" style="line-height:1.6;margin-bottom:14px">아래 버튼을 눌러 링크를 복사한 뒤 친구에게 보내세요. 같은 링크를 열면 함께 읽어요.</div><button class="btn" onclick="copyLink()">링크 복사하기</button></div><h2>함께 읽는 친구 ${M.length}명</h2><div class="card" style="padding:6px 20px">${M.map(m=>`<div class="li">${av(m.id)}<div class="grow" style="font-weight:600">${esc(nm(m.id))}</div><span class="chip ${STC[m.st||0]}">${ST[m.st||0]}</span></div>`).join('')||'<div class="empty">아직 아무도 없어요</div>'}</div>`}
+function copyLink(){const url=location.href;navigator.clipboard.writeText(url).then(()=>toast('링크를 복사했어요')).catch(()=>toast(url))}
 /* reader */
 function openBook(id){if(id!=='little'){toast('이 책의 본문은 준비 중이에요');return}view='read';page=(me().pos||{}).little||32;if(!PAGES[page])page=32;render()}
 function openAnn(id){const a=ANN.find(x=>x.id===id);if(!a)return;view='read';page=a.page;flash=id;markSeen();render()}
