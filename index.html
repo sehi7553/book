@@ -44,11 +44,11 @@ h2{font-size:18px;margin:28px 0 12px;font-weight:700}
 .alert b{display:block;font-size:16px;margin-bottom:4px}.alert span{opacity:.9;font-size:14px}
 .tabs{display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
 .tabs button{flex:1;padding:8px 0;font-size:12px;color:var(--mute);font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px}
-.tabs button .ic{font-size:21px;filter:grayscale(1);opacity:.55}
-.tabs button.on{color:var(--tx)}.tabs button.on .ic{filter:none;opacity:1}
+.tabs button .ic{width:22px;height:22px;display:grid;place-items:center;opacity:.55}
+.tabs button.on{color:var(--tx)}.tabs button.on .ic{opacity:1}
 .top{display:flex;align-items:center;padding:14px 12px 4px;gap:4px}
 .top .t{font-weight:700;font-size:17px;flex:1;text-align:center}
-.top button{width:40px;height:40px;font-size:20px;border-radius:12px}
+.top button{width:40px;height:40px;font-size:20px;border-radius:12px;display:grid;place-items:center}
 input{width:100%;font:inherit;padding:15px 16px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--tx);outline:0}
 input:focus,textarea:focus{border-color:var(--blue)}
 textarea{width:100%;font:inherit;padding:14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--tx);outline:0;resize:none}
@@ -67,7 +67,7 @@ textarea{width:100%;font:inherit;padding:14px;border-radius:14px;border:1.5px so
 .flash{animation:fl 1.6s}
 @keyframes fl{0%,60%{box-shadow:0 0 0 6px rgba(49,130,246,.35)}100%{box-shadow:0 0 0 0 transparent}}
 .sel{position:fixed;z-index:30;background:#191f28;border-radius:14px;padding:4px;display:flex;gap:2px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-family:Pretendard,sans-serif}
-.sel button{color:#fff;padding:9px 12px;font-size:14px;font-weight:600;border-radius:10px}
+.sel button{color:#fff;padding:9px 12px;font-size:14px;font-weight:600;border-radius:10px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .sel button:active{background:#333d4b}
 .stk{position:absolute;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;z-index:5}
 .stk.note{width:128px;background:#ffe66d;color:#4a3b00;padding:12px;border-radius:4px 4px 14px 4px;font-family:Pretendard,sans-serif;font-size:13px;line-height:1.5;box-shadow:0 5px 12px rgba(0,0,0,.15);transform:rotate(-2deg)}
@@ -75,7 +75,7 @@ textarea{width:100%;font:inherit;padding:14px;border-radius:14px;border:1.5px so
 .stk .x{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;background:#333d4b;color:#fff;font-size:12px;display:none}
 .stk:hover .x,.stk.act .x{display:block}
 .rbar{display:flex;gap:8px;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
-.rbar button{flex:1;padding:13px;border-radius:14px;background:var(--bg);font-weight:600;font-size:14px}
+.rbar button{flex:1;padding:13px;border-radius:14px;background:var(--bg);font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px}
 .rbar button.p{background:var(--blue);color:#fff}
 /* sheet */
 .dim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:none}
@@ -98,7 +98,11 @@ textarea{width:100%;font:inherit;padding:14px;border-radius:14px;border:1.5px so
 .li:last-child{border:0}
 .name{font-weight:700}.empty{text-align:center;padding:36px;color:var(--sub)}
 .auth{flex:1;display:flex;flex-direction:column;justify-content:center;padding:36px 20px 128px;overflow-y:auto}
-.brand{width:72px;height:72px;border-radius:24px;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:34px;line-height:1;margin:0 0 18px;box-shadow:0 12px 28px rgba(49,130,246,.28)}
+.brand{width:72px;height:72px;border-radius:24px;background:var(--blue);color:#fff;display:grid;place-items:center;margin:0 0 18px;box-shadow:0 12px 28px rgba(49,130,246,.28)}
+.ico{width:20px;height:20px;display:block;flex:none;pointer-events:none}
+.brand .ico{width:32px;height:32px}
+.tabs .ico{width:22px;height:22px}
+.alert b .ico{display:inline-block;width:18px;height:18px;vertical-align:-3px;margin-right:4px}
 .auth h1{margin:0}
 .auth .sub{margin:6px 0 22px;line-height:1.5}
 .auth .card{margin:0;padding:18px 16px 16px}
@@ -125,6 +129,8 @@ const S={tab:'home'};
 const nm=id=>id===myid?'나':(U[id]||'친구'),col=id=>COL[[...String(id)].reduce((a,c)=>a+c.charCodeAt(0),0)%COL.length];
 const av=(id,sz)=>`<div class="av" style="background:${col(id)};${sz?`width:${sz}px;height:${sz}px`:''}">${esc(nm(id)[0])}</div>`;
 const cover=(b,lg)=>`<div class="cover${lg?' lg':''}"${lg?' id="pick"':''} style="background:${b.c}">${esc(b.t)}</div>`;
+const ICO={book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',home:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',lib:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',mark:'<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',note:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',star:'<path d="m12 3 2.4 5.2L20 9.1l-4 3.8.9 5.6L12 16.2 7.1 18.5 8 12.9 4 9.1l5.6-.9z"/>',chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',pen:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',line:'<path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/>'};
+function ico(n){return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]||''}</svg>`}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?'방금':m<60?m+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전'};
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1800)}
@@ -175,7 +181,7 @@ function boot(){
  ensureMe();render()}
 function gate(mode){
  const join=mode==='join';
- app.innerHTML=`<div class="auth"><div class="brand" aria-hidden="true">📚</div><h1>${join?'처음 왔어요':'다시 만나요'}</h1><p class="sub">${join?'닉네임, 아이디, 비밀번호만 정하면 돼요.':'아이디와 비밀번호로 서재를 이어서 봐요.'}</p><form class="card" id="auth">${join?'<label class="field"><span>닉네임</span><input id="nm" maxlength="20" autocomplete="nickname" placeholder="친구에게 보일 이름"></label>':''}<label class="field"><span>아이디</span><input id="${join?'login':'code'}" maxlength="20" autocomplete="username" placeholder="${join?'영문, 숫자, 한글 3~20자':'아이디'}"></label><label class="field"><span>비밀번호</span><input id="pw" type="password" maxlength="32" autocomplete="${join?'new-password':'current-password'}" placeholder="${join?'4자 이상':'비밀번호'}"></label><button class="btn" type="submit">${join?'회원가입':'로그인'}</button></form><div class="linkrow">${join?'이미 계정이 있나요?':'아이디가 없나요?'} <button type="button" id="alt">${join?'로그인':'회원가입'}</button></div></div>`;
+ app.innerHTML=`<div class="auth"><div class="brand" aria-hidden="true">${ico('book')}</div><h1>${join?'처음 왔어요':'다시 만나요'}</h1><p class="sub">${join?'닉네임, 아이디, 비밀번호만 정하면 돼요.':'아이디와 비밀번호로 서재를 이어서 봐요.'}</p><form class="card" id="auth">${join?'<label class="field"><span>닉네임</span><input id="nm" maxlength="20" autocomplete="nickname" placeholder="친구에게 보일 이름"></label>':''}<label class="field"><span>아이디</span><input id="${join?'login':'code'}" maxlength="20" autocomplete="username" placeholder="${join?'영문, 숫자, 한글 3~20자':'아이디'}"></label><label class="field"><span>비밀번호</span><input id="pw" type="password" maxlength="32" autocomplete="${join?'new-password':'current-password'}" placeholder="${join?'4자 이상':'비밀번호'}"></label><button class="btn" type="submit">${join?'회원가입':'로그인'}</button></form><div class="linkrow">${join?'이미 계정이 있나요?':'아이디가 없나요?'} <button type="button" id="alt">${join?'로그인':'회원가입'}</button></div></div>`;
  $('#auth').onsubmit=e=>{e.preventDefault();join?signup():doLogin()};
  $('#alt').onclick=()=>gate(join?'':'join')}
 async function authPost(body){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,data}}
@@ -229,14 +235,14 @@ function keepInputs(){return ['#q','#fcode','#bcode'].map(sel=>{const el=$(sel);
 function restoreInputs(saved){saved.forEach(k=>{const el=$(k.sel);if(!el)return;el.value=k.v;if(k.sel==='#q')filt();if(k.focused){el.focus();try{el.setSelectionRange(k.caret,k.caret)}catch(e){}}})}
 function render(){
  if(!db)return;if(view==='read')return renderReader();
- const T=[['home','🏠','홈'],['lib','📚','도서관'],['mine','🔖','내 서재'],['fr','👥','친구']];
+ const T=[['home','home','홈'],['lib','lib','도서관'],['mine','mark','내 서재'],['fr','users','친구']];
  const saved=keepInputs();
- let h='<div class="scroll">'+({home,lib,mine,fr:friends}[tab])()+'</div><div class="tabs">'+T.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()"><span class="ic">${t[1]}</span>${t[2]}</button>`).join('')+'</div>';
+ let h='<div class="scroll">'+({home,lib,mine,fr:friends}[tab])()+'</div><div class="tabs">'+T.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()"><span class="ic">${ico(t[1])}</span>${t[2]}</button>`).join('')+'</div>';
  app.innerHTML=h;restoreInputs(saved);landed=null}
 function home(){
  const books=myBookIds(),n=notif().filter(()=>hasBook(myid,'little'));let h='<h1>오늘도 같이 읽어요</h1>';
  if(myid&&me().code&&!me().pass)h+=`<button class="alert" onclick="passSheet()"><b>비밀번호를 만들어 주세요</b><span>다른 기기에서도 이 아이디로 이어볼 수 있어요.</span></button>`;
- if(n.length){const r=n[0],a=ANN.find(x=>x.id===r.ann);if(a)h+=`<button class="alert" onclick="openAnn('${a.id}')"><b>🔔 ${esc(nm(r.uid))}님이 ${a.page}페이지에 새로운 코멘트를 남겼어요${n.length>1?' 외 '+(n.length-1)+'개':''}</b><span>눌러서 바로 확인하기</span></button>`}
+ if(n.length){const r=n[0],a=ANN.find(x=>x.id===r.ann);if(a)h+=`<button class="alert" onclick="openAnn('${a.id}')"><b>${ico('bell')} ${esc(nm(r.uid))}님이 ${a.page}페이지에 새로운 코멘트를 남겼어요${n.length>1?' 외 '+(n.length-1)+'개':''}</b><span>눌러서 바로 확인하기</span></button>`}
  h+='<h2>우리의 독서 현황</h2>';
  if(!books.length)h+='<div class="card empty">아직 읽는 책이 없어요.<br>도서관에서 책을 골라 보세요.</div>';
  books.forEach(id=>{const b=bk(id);if(!b)return;const rs=readers(id);h+=`<div class="card"><div class="row">${cover(b)}<div class="grow"><div style="font-weight:700;font-size:18px">${b.t}</div><div class="sub">${rs.length>1?rs.length+'명이 함께 읽는 중':'혼자 읽는 중'}</div></div></div>`;
@@ -302,10 +308,10 @@ function origAt(p,node,offset){
 function stkH(s){const mine=s.uid===myid;return `<div class="stk ${s.kind==='note'?'note':'emo'}" data-id="${s.id}" style="left:${s.x}%;top:${s.y}%">${s.kind==='note'?`<div class="sub" style="font-size:11px;color:#8a6d00">${esc(nm(s.uid))}</div><div ${mine?'contenteditable="true"':''} onblur="noteTx('${s.id}',this.textContent)" style="outline:0;min-height:36px">${esc(s.text)}</div>`:s.emoji}${mine?`<button class="x" onclick="delS('${s.id}')">✕</button>`:''}</div>`}
 function renderReader(){
  const pgs=Object.keys(PAGES).map(Number),i=pgs.indexOf(page);
- app.innerHTML=`<div class="top"><button onclick="leave()">←</button><div class="t">작은 아씨들</div><button onclick="leave()">🏠</button></div>
+ app.innerHTML=`<div class="top"><button onclick="leave()">←</button><div class="t">작은 아씨들</div><button onclick="leave()" aria-label="홈">${ico('home')}</button></div>
  <div class="scroll" style="padding:0 0 8px"><div class="page" id="pg"><div class="pno">PAGE ${String(page).padStart(3,'0')}</div>${PAGES[page].map((_,k)=>`<p data-p="${k}">${paraHTML(page,k)}</p>`).join('')}${STK.filter(s=>s.page===page).map(stkH).join('')}</div>
  <div class="row" style="justify-content:space-between;padding:6px 20px"><button class="chip" ${i?'':'disabled style="opacity:.3"'} onclick="go(${i-1})">이전</button><span class="sub">${i+1} / ${pgs.length}</span><button class="chip" ${i<pgs.length-1?'':'disabled style="opacity:.3"'} onclick="go(${i+1})">다음</button></div></div>
- <div class="rbar"><button onclick="addNote()">📝 포스트잇</button><button onclick="stickerSheet()">🌟 스티커</button><button class="p" onclick="toast('문장을 드래그해서 선택해보세요')">💬 코멘트</button></div>`;
+ <div class="rbar"><button onclick="addNote()">${ico('note')} 포스트잇</button><button onclick="stickerSheet()">${ico('star')} 스티커</button><button class="p" onclick="toast('문장을 드래그해서 선택해보세요')">${ico('chat')} 코멘트</button></div>`;
  document.querySelectorAll('.stk').forEach(dragInit);
  if(flash){const f=document.querySelector('.flash');if(f)f.scrollIntoView({block:'center'});const id=flash;flash=null;setTimeout(()=>openAnn2(id),500)}}
 async function go(i){page=Object.keys(PAGES).map(Number)[i];const m=me();await wr('members/'+myid,{...m,id:undefined,pos:{...(m.pos||{}),little:page},st:m.st||0,t:Date.now(),code:m.code});renderReader()}
@@ -318,8 +324,8 @@ document.addEventListener('selectionchange',()=>{const old=$('.sel'),s=getSelect
  const st=origAt(p,r.startContainer,r.startOffset),en=origAt(p,r.endContainer,r.endOffset),a0=Math.min(st,en),b0=Math.max(st,en);
  const tx=PAGES[page][+p.dataset.p].slice(a0,b0);if(!tx){if(old)old.remove();selInfo=null;return}
  selInfo={p:+p.dataset.p,s:a0,e:b0,text:tx};if(old)old.remove();
- const b=r.getBoundingClientRect(),d=document.createElement('div');d.className='sel';d.style.top=Math.max(8,b.top-56)+'px';d.style.left=Math.min(innerWidth-230,Math.max(8,b.left))+'px';
- d.innerHTML='<button data-a="c">💬 코멘트</button><button data-a="h">형광펜</button><button data-a="u">밑줄</button>';
+ const b=r.getBoundingClientRect(),d=document.createElement('div');d.className='sel';d.style.top=Math.max(8,b.top-56)+'px';d.style.left=Math.min(innerWidth-300,Math.max(8,b.left))+'px';
+ d.innerHTML=`<button data-a="c">${ico('chat')} 코멘트</button><button data-a="h">${ico('pen')} 형광펜</button><button data-a="u">${ico('line')} 밑줄</button>`;
  d.onmousedown=e=>e.preventDefault();d.ontouchstart=e=>e.preventDefault();
  d.onclick=e=>{const a=e.target.dataset.a;if(!a||!selInfo)return;const si=selInfo;getSelection().removeAllRanges();d.remove();mk(a,si)};document.body.appendChild(d)});
 const ANAME={c:'코멘트',h:'형광펜',u:'밑줄'};
