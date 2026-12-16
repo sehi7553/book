@@ -28,6 +28,7 @@ h2{font-size:18px;margin:28px 0 12px;font-weight:700}
 .btn{width:100%;padding:16px;border-radius:16px;background:var(--blue);color:#fff;font-weight:600;font-size:16px}
 .btn.ghost{background:var(--blueL);color:var(--blue)}
 .btn:active{transform:scale(.98)}
+.code{font-size:28px;font-weight:700;letter-spacing:4px;text-align:center;margin:8px 0 12px}
 .bar{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;background:var(--blue);border-radius:9px}
 .alert{background:var(--blue);color:#fff;border-radius:22px;padding:18px 20px;margin-bottom:12px;width:100%;text-align:left}
@@ -95,7 +96,7 @@ const PAGES={32:['"크리스마스에 선물이 없으면 크리스마스가 아
 const ST=['읽는 중','잠시 쉬는 중','완독'],STC=['','rest','done'],COL=['#3182f6','#f5a524','#0fa573','#8b5cf6','#f04452'];
 const $=s=>document.querySelector(s),app=$('#app'),bk=id=>BOOKS.find(b=>b.id===id);
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-let db,user,myid,M=[],ANN=[],REP=[],STK=[],BKS=[],seenT=0,U={},tab='home',view=null,page=32,flash=null,openAnnId=null,timer;
+let db,user,myid,M=[],ANN=[],REP=[],STK=[],BKS=[],PALS=[],SHARES=[],MINE=[],seenT=0,U={},tab='home',view=null,page=32,flash=null,openAnnId=null,timer,ensuring;
 const S={tab:'home'};
 const nm=id=>id===myid?'나':(U[id]||'친구'),col=id=>COL[[...String(id)].reduce((a,c)=>a+c.charCodeAt(0),0)%COL.length];
 const av=(id,sz)=>`<div class="av" style="background:${col(id)};${sz?`width:${sz}px;height:${sz}px`:''}">${esc(nm(id)[0])}</div>`;
@@ -110,7 +111,7 @@ const wr=async(p,d)=>{try{await db.doc(p).set(d)}catch(e){toast('저장하지 �
 const del=async p=>{try{await db.doc(p).delete()}catch(e){}};
 async function names(){const ids=[...new Set([...M.map(m=>m.id),...ANN.map(a=>a.uid),...REP.map(r=>r.uid)])].filter(i=>i&&!U[i]);if(!ids.length)return;try{const ps=await user.profiles(ids);ids.forEach(i=>U[i]=(ps[i]&&ps[i].name)||'친구')}catch(e){}}
 const dat=s=>s.docs.map(d=>({id:d.id,...d.data()}));
-function upd(){clearTimeout(timer);timer=setTimeout(async()=>{await names();
+function upd(){clearTimeout(timer);timer=setTimeout(async()=>{await names();if(myid&&!me().code)ensureMe();
  const a=document.activeElement;if(view==='read'&&((a&&a.isContentEditable)||(getSelection()&&!getSelection().isCollapsed)))return;
  render();if(openAnnId)refreshThread()},150)}
 const API='https://br-late-dew-bi8aikyy-bookapi.compute.c-5.ap-southeast-1.aws.neon.tech/';
@@ -143,9 +144,11 @@ function boot(){
  db.collection('replies').onSnapshot(s=>{REP=dat(s);upd()});
  db.collection('stk').onSnapshot(s=>{STK=dat(s);upd()});
  db.collection('books').onSnapshot(s=>{BKS=dat(s);upd()});
+ db.collection('pals').onSnapshot(s=>{PALS=dat(s);upd()});
+ db.collection('shares').onSnapshot(s=>{SHARES=dat(s);upd()});
+ db.collection('mine').onSnapshot(s=>{MINE=dat(s);upd()});
  db.collection('data/users/'+myid).doc('seen').onSnapshot(s=>{seenT=s.exists?(s.data().t||0):0;upd()});
- if(!M.find(m=>m.id===myid))setTimeout(()=>{if(!M.find(m=>m.id===myid))wr('members/'+myid,{pos:{},st:0,t:Date.now()})},2500);
- render()}
+ ensureMe();render()}
 function askName(){app.innerHTML='<div class="scroll"><h1>같이 읽어요</h1><div class="sub" style="margin-bottom:16px">친구에게 보일 이름을 적어주세요. 이 페이지 링크를 보내면 함께 읽을 수 있어요.</div><input id="nm" maxlength="20" placeholder="이름"><button class="btn" id="join" style="margin-top:12px">시작하기</button></div>';
  const go=()=>{const name=$('#nm').value.trim();if(!name)return toast('이름을 입력해주세요');localStorage.setItem('book-name',name);startShared(name)};
  $('#join').onclick=go;$('#nm').onkeydown=e=>{if(e.key==='Enter')go()}}
@@ -163,37 +166,66 @@ const notif=()=>REP.filter(r=>r.uid!==myid&&r.t>seenT).sort((a,b)=>b.t-a.t);
 const markSeen=()=>wr('data/users/'+myid+'/seen',{t:Date.now()});
 const reps=id=>REP.filter(r=>r.ann===id).sort((a,b)=>a.t-b.t);
 
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function makeCode(n){let s='';for(let i=0;i<n;i++)s+=ALPH[Math.floor(Math.random()*ALPH.length)];return s}
+function freshCode(n,used){let c;do{c=makeCode(n)}while(used.has(c));return c}
+async function ensureMe(){if(ensuring||!myid)return;const m=M.find(x=>x.id===myid);if(m&&m.code)return;ensuring=true;
+ const code=freshCode(6,new Set(M.map(x=>x.code).filter(Boolean)));
+ const base=m||{pos:{},st:0,t:Date.now()};
+ try{await wr('members/'+myid,{...base,id:undefined,code})}finally{ensuring=false}}
+function hasBook(uid,bookId){const mine=MINE.find(x=>x.id===uid);if(mine&&(mine.books||[]).includes(bookId))return true;if(BKS.some(b=>b.id===bookId&&b.by===uid))return true;if(BKS.some(b=>b.id===bookId)&&!SHARES.some(s=>s.book===bookId))return true;return false}
+function myBookIds(){return BOOKS.map(b=>b.id).filter(id=>hasBook(myid,id))}
+function myPals(){const ids=new Set(((PALS.find(p=>p.id===myid)||{}).ids)||[]);return M.filter(m=>m.id!==myid&&ids.has(m.id))}
+function readers(bookId){const ids=new Set([myid,...myPals().map(p=>p.id)]);return M.filter(m=>ids.has(m.id)&&(m.id===myid||hasBook(m.id,bookId)))}
+function copyText(t){navigator.clipboard.writeText(t).then(()=>toast('복사했어요')).catch(()=>toast(t))}
+function keepInputs(){return ['#q','#fcode','#bcode'].map(sel=>{const el=$(sel);return el?{sel,v:el.value,focused:document.activeElement===el,caret:el.selectionStart}:null}).filter(Boolean)}
+function restoreInputs(saved){saved.forEach(k=>{const el=$(k.sel);if(!el)return;el.value=k.v;if(k.sel==='#q')filt();if(k.focused){el.focus();try{el.setSelectionRange(k.caret,k.caret)}catch(e){}}})}
 function render(){
  if(!db)return;if(view==='read')return renderReader();
  const T=[['home','🏠','홈'],['lib','📚','도서관'],['mine','🔖','내 서재'],['fr','👥','친구']];
+ const saved=keepInputs();
  let h='<div class="scroll">'+({home,lib,mine,fr:friends}[tab])()+'</div><div class="tabs">'+T.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()"><span class="ic">${t[1]}</span>${t[2]}</button>`).join('')+'</div>';
- const q=$('#q'),v=q&&q.value,focused=q&&document.activeElement===q,caret=focused?q.selectionStart:null;
- app.innerHTML=h;
- if(v&&$('#q')){$('#q').value=v;filt();if(focused){$('#q').focus();$('#q').setSelectionRange(caret,caret)}}}
+ app.innerHTML=h;restoreInputs(saved)}
 function home(){
- const n=notif();let h='<h1>오늘도 같이 읽어요</h1>';
+ const books=myBookIds(),n=notif().filter(()=>hasBook(myid,'little'));let h='<h1>오늘도 같이 읽어요</h1>';
  if(n.length){const r=n[0],a=ANN.find(x=>x.id===r.ann);if(a)h+=`<button class="alert" onclick="openAnn('${a.id}')"><b>🔔 ${esc(nm(r.uid))}님이 ${a.page}페이지에 새로운 코멘트를 남겼어요${n.length>1?' 외 '+(n.length-1)+'개':''}</b><span>눌러서 바로 확인하기</span></button>`}
  h+='<h2>우리의 독서 현황</h2>';
- if(!BKS.length)h+='<div class="card empty">아직 함께 읽는 책이 없어요.<br>도서관에서 책을 골라 공유해보세요.</div>';
- BKS.forEach(b0=>{const b=bk(b0.id);if(!b)return;h+=`<div class="card"><div class="row">${cover(b)}<div class="grow"><div style="font-weight:700;font-size:18px">${b.t}</div><div class="sub">${M.length}명이 함께 읽는 중</div></div></div>`;
-  M.forEach(m=>{const p=(m.pos||{})[b.id]||1,s=m.st||0;h+=`<div style="margin-top:14px" class="row">${av(m.id,30)}<div class="grow"><div style="font-weight:600">${esc(nm(m.id))} · ${p}페이지</div><div class="bar"><i style="width:${Math.min(100,p*2)}%;background:${col(m.id)}"></i></div></div>${m.id===myid?`<button class="chip ${STC[s]}" onclick="cyc()">${ST[s]}</button>`:`<span class="chip ${STC[s]}">${ST[s]}</span>`}</div>`});
+ if(!books.length)h+='<div class="card empty">아직 함께 읽는 책이 없어요.<br>도서관에서 공유 코드를 만들거나 받아보세요.</div>';
+ books.forEach(id=>{const b=bk(id);if(!b)return;const rs=readers(id);h+=`<div class="card"><div class="row">${cover(b)}<div class="grow"><div style="font-weight:700;font-size:18px">${b.t}</div><div class="sub">${rs.length}명이 함께 읽는 중</div></div></div>`;
+  rs.forEach(m=>{const p=(m.pos||{})[b.id]||1,s=m.st||0;h+=`<div style="margin-top:14px" class="row">${av(m.id,30)}<div class="grow"><div style="font-weight:600">${esc(nm(m.id))} · ${p}페이지</div><div class="bar"><i style="width:${Math.min(100,p*2)}%;background:${col(m.id)}"></i></div></div>${m.id===myid?`<button class="chip ${STC[s]}" onclick="cyc()">${ST[s]}</button>`:`<span class="chip ${STC[s]}">${ST[s]}</span>`}</div>`});
   h+=`<button class="btn" style="margin-top:18px" onclick="openBook('${b.id}')">이어 읽기</button></div>`});
- const cs=REP.slice().sort((a,b)=>b.t-a.t).slice(0,3);
+ const cs=hasBook(myid,'little')?REP.slice().sort((a,b)=>b.t-a.t).slice(0,3):[];
  h+='<h2>최근 남긴 코멘트</h2>'+(cs.length?cs.map(r=>`<button class="card" style="display:block;width:100%;text-align:left" onclick="openAnn('${r.ann}')"><div style="line-height:1.5">"${esc(r.m)}"</div><div class="sub" style="margin-top:8px">${esc(nm(r.uid))} · ${ago(r.t)}${r.uid!==myid&&r.t>seenT?' · <b style="color:var(--blue)">새 댓글</b>':''}</div></button>`).join(''):'<div class="sub">아직 코멘트가 없어요</div>');
  return h}
-async function cyc(){const m=me();await wr('members/'+myid,{...m,id:undefined,pos:m.pos||{},st:((m.st||0)+1)%3})}
-function lib(){return '<h1>도서관</h1><div class="sub" style="margin-bottom:14px">저작권이 만료된 책만 모았어요</div><input id="q" placeholder="책 제목이나 작가를 검색해보세요" oninput="filt()"><div id="bl" style="margin-top:14px">'+bl('')+'</div>'}
-function bl(q){return '<div class="card" style="padding:6px 20px">'+BOOKS.filter(b=>(b.t+b.a).includes(q)).map(b=>`<button class="li" onclick="share('${b.id}')">${cover(b)}<div class="grow"><div style="font-weight:700">${b.t}</div><div class="sub">${b.a}</div></div><span class="chip">${BKS.find(x=>x.id===b.id)?'공유 중':'함께 읽기'}</span></button>`).join('')+'</div>'}
+async function cyc(){const m=me();await wr('members/'+myid,{...m,id:undefined,pos:m.pos||{},st:((m.st||0)+1)%3,code:m.code})}
+function lib(){return '<h1>도서관</h1><div class="card"><div style="font-weight:700;margin-bottom:8px">공유 코드로 책 받기</div><div class="row"><input id="bcode" maxlength="6" placeholder="책 공유 코드" style="text-transform:uppercase"><button class="btn" style="width:auto;padding:15px 18px" onclick="joinBook()">받기</button></div></div><div class="sub" style="margin:14px 0">저작권이 만료된 책만 모았어요</div><input id="q" placeholder="책 제목이나 작가를 검색해보세요" oninput="filt()"><div id="bl" style="margin-top:14px">'+bl('')+'</div>'}
+function bl(q){return '<div class="card" style="padding:6px 20px">'+BOOKS.filter(b=>(b.t+b.a).includes(q)).map(b=>{const s=SHARES.find(x=>x.book===b.id),mine=hasBook(myid,b.id);return `<button class="li" onclick="share('${b.id}')">${cover(b)}<div class="grow"><div style="font-weight:700">${b.t}</div><div class="sub">${b.a}</div></div><span class="chip">${mine&&s?s.id:mine?'코드 보기':'공유하기'}</span></button>`}).join('')+'</div>'}
 function filt(){$('#bl').innerHTML=bl($('#q').value)}
-async function share(id){if(!BKS.find(x=>x.id===id))await wr('books/'+id,{by:myid,t:Date.now()});toast('모두에게 책을 공유했어요');tab='home';render()}
-function mine(){const r=BKS.filter(b=>bk(b.id)),st=me().st||0;
+async function grant(uid,bookId){const cur=MINE.find(x=>x.id===uid),books=[...new Set([...(cur&&cur.books||[]),bookId])];await wr('mine/'+uid,{books});const i=MINE.findIndex(x=>x.id===uid);if(i>=0)MINE[i]={...MINE[i],books};else MINE.push({id:uid,books})}
+async function share(id){await ensureMe();const existed=BKS.some(b=>b.id===id),had=SHARES.some(s=>s.book===id);
+ if(!existed)await wr('books/'+id,{by:myid,t:Date.now()});
+ let code=(SHARES.find(s=>s.book===id)||{}).id;
+ if(!code){code=freshCode(4,new Set(SHARES.map(s=>s.id)));await wr('shares/'+code,{book:id,by:myid,t:Date.now()});SHARES.push({id:code,book:id,by:myid})}
+ const who=new Set([myid]);if(existed&&!had)M.forEach(m=>who.add(m.id));
+ for(const uid of who)await grant(uid,id);
+ const b=bk(id);
+ sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">${b.t} 공유 코드</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="sub" style="margin-top:8px">친구에게 이 코드를 알려주세요.</div><div class="code">${code}</div><button class="btn" onclick="copyText('${code}')">코드 복사하기</button>`)}
+async function joinBook(){const code=(($('#bcode')&&$('#bcode').value)||'').trim().toUpperCase();if(!code)return toast('공유 코드를 입력해주세요');const s=SHARES.find(x=>x.id===code);if(!s)return toast('없는 공유 코드예요');
+ await grant(myid,s.book);if(!BKS.some(b=>b.id===s.book))await wr('books/'+s.book,{by:s.by||myid,t:s.t||Date.now()});closeSheet();toast((bk(s.book)||{}).t+'을 서재에 담았어요');tab='home';render()}
+function mine(){const r=myBookIds().map(id=>({id})),st=me().st||0;
  return '<h1>내 서재</h1><h2>읽는 책</h2>'+(st<2&&r.length?r.map(row).join(''):'<div class="sub">읽는 책이 없어요</div>')+'<h2>완독한 책</h2>'+(st===2&&r.length?r.map(row).join(''):'<div class="sub">홈에서 독서 상태를 눌러 완독으로 바꿀 수 있어요</div>')}
 function row(b0){const b=bk(b0.id),p=(me().pos||{})[b.id]||1;return `<button class="card row" style="width:100%;text-align:left" onclick="openBook('${b.id}')">${cover(b)}<div class="grow"><div style="font-weight:700">${b.t}</div><div class="sub">${p}페이지</div></div></button>`}
 function fr(){return friends()}
-function friends(){return `<h1>친구</h1><div class="card"><div style="font-weight:700;margin-bottom:6px">친구 초대하기</div><div class="sub" style="line-height:1.6;margin-bottom:14px">아래 버튼을 눌러 링크를 복사한 뒤 친구에게 보내세요. 같은 링크를 열면 함께 읽어요.</div><button class="btn" onclick="copyLink()">링크 복사하기</button></div><h2>함께 읽는 친구 ${M.length}명</h2><div class="card" style="padding:6px 20px">${M.map(m=>`<div class="li">${av(m.id)}<div class="grow" style="font-weight:600">${esc(nm(m.id))}</div><span class="chip ${STC[m.st||0]}">${ST[m.st||0]}</span></div>`).join('')||'<div class="empty">아직 아무도 없어요</div>'}</div>`}
-function copyLink(){const url=location.href;navigator.clipboard.writeText(url).then(()=>toast('링크를 복사했어요')).catch(()=>toast(url))}
+function friends(){const code=(me().code)||'······',pals=myPals();
+ return `<h1>친구</h1><div class="card"><div style="font-weight:700">내 회원번호</div><div class="code">${code}</div><div class="sub" style="margin-bottom:12px">이 번호를 친구에게 알려주세요.</div><button class="btn ghost" onclick="copyText('${code}')">번호 복사하기</button></div><div class="card"><div style="font-weight:700;margin-bottom:8px">친구 추가</div><div class="row"><input id="fcode" maxlength="6" placeholder="친구 회원번호" style="text-transform:uppercase"><button class="btn" style="width:auto;padding:15px 18px" onclick="addFriend()">추가</button></div></div><h2>함께하는 친구 ${pals.length}명</h2><div class="card" style="padding:6px 20px">${pals.map(m=>`<div class="li">${av(m.id)}<div class="grow"><div style="font-weight:600">${esc(nm(m.id))}</div><div class="sub">${esc(m.code||'')}</div></div><span class="chip ${STC[m.st||0]}">${ST[m.st||0]}</span></div>`).join('')||'<div class="empty">아직 추가한 친구가 없어요</div>'}</div>`}
+async function addFriend(){const code=(($('#fcode')&&$('#fcode').value)||'').trim().toUpperCase();if(!code)return toast('회원번호를 입력해주세요');
+ const m=M.find(x=>(x.code||'')===code);if(!m)return toast('없는 회원번호예요');if(m.id===myid)return toast('내 번호예요');
+ const mine=new Set(((PALS.find(p=>p.id===myid)||{}).ids)||[]);if(mine.has(m.id))return toast('이미 친구예요');
+ mine.add(m.id);await wr('pals/'+myid,{ids:[...mine]});
+ const theirs=new Set(((PALS.find(p=>p.id===m.id)||{}).ids)||[]);theirs.add(myid);await wr('pals/'+m.id,{ids:[...theirs]});
+ toast(nm(m.id)+'님을 친구로 추가했어요')}
 /* reader */
-function openBook(id){if(id!=='little'){toast('이 책의 본문은 준비 중이에요');return}view='read';page=(me().pos||{}).little||32;if(!PAGES[page])page=32;render()}
+function openBook(id){if(!hasBook(myid,id)){toast('공유 코드로 책을 먼저 받아주세요');return}if(id!=='little'){toast('이 책의 본문은 준비 중이에요');return}view='read';page=(me().pos||{}).little||32;if(!PAGES[page])page=32;render()}
 function openAnn(id){const a=ANN.find(x=>x.id===id);if(!a)return;view='read';page=a.page;flash=id;markSeen();render()}
 function paraHTML(pg,i){const t=PAGES[pg][i],as=ANN.filter(a=>a.page===pg&&a.p===i&&a.e>a.s);
  const cuts=new Set([0,t.length]);as.forEach(a=>{cuts.add(Math.max(0,Math.min(t.length,a.s)));cuts.add(Math.max(0,Math.min(t.length,a.e)))});
@@ -219,7 +251,7 @@ function renderReader(){
  <div class="rbar"><button onclick="addNote()">📝 포스트잇</button><button onclick="stickerSheet()">🌟 스티커</button><button class="p" onclick="toast('문장을 드래그해서 선택해보세요')">💬 코멘트</button></div>`;
  document.querySelectorAll('.stk').forEach(dragInit);
  if(flash){const f=document.querySelector('.flash');if(f)f.scrollIntoView({block:'center'});const id=flash;flash=null;setTimeout(()=>openAnn2(id),500)}}
-async function go(i){page=Object.keys(PAGES).map(Number)[i];const m=me();await wr('members/'+myid,{pos:{...(m.pos||{}),little:page},st:m.st||0,t:Date.now()});renderReader()}
+async function go(i){page=Object.keys(PAGES).map(Number)[i];const m=me();await wr('members/'+myid,{...m,id:undefined,pos:{...(m.pos||{}),little:page},st:m.st||0,t:Date.now(),code:m.code});renderReader()}
 function leave(){view=null;render()}
 let selInfo=null;
 document.addEventListener('selectionchange',()=>{const old=$('.sel'),s=getSelection();
