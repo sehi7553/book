@@ -41,6 +41,8 @@ h2{font-size:18px;margin:28px 0 12px;font-weight:700}
 .iconbtn{width:36px;height:36px;border-radius:12px;background:none;color:var(--tx);display:grid;place-items:center;flex:none}
 .iconbtn .ico{width:18px;height:18px}
 .iconbtn:active{transform:scale(.96)}
+.bell{position:relative}
+.bell .dot{position:absolute;top:0;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:var(--red);color:#fff;font-size:10px;line-height:16px;font-weight:700}
 .head{display:flex;align-items:center;gap:8px;margin:20px 0 6px}
 .head h1{margin:0;flex:1}
 .bar{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:8px}
@@ -258,17 +260,19 @@ function render(){
  let h='<div class="scroll">'+({home,lib,mine,fr:friends}[tab])()+'</div><div class="tabs">'+T.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()"><span class="ic">${ico(t[1])}</span>${t[2]}</button>`).join('')+'</div>';
  app.innerHTML=h;restoreInputs(saved);landed=null}
 function home(){
- const books=myBookIds(),n=notif().filter(()=>hasBook(myid,'little'));let h='<h1>오늘도 같이 읽어요</h1>';
+ const books=myBookIds(),n=notif().filter(()=>hasBook(myid,'little'));
+ let h=`<div class="head"><h1>오늘도 같이 읽어요</h1><button class="iconbtn bell" aria-label="최근 코멘트" onclick="commentList()">${ico('bell')}${n.length?`<span class="dot">${n.length>9?'9+':n.length}</span>`:''}</button></div>`;
  if(myid&&me().code&&!me().pass)h+=`<button class="alert" onclick="passSheet()"><b>비밀번호를 만들어 주세요</b><span>다른 기기에서도 이 아이디로 이어볼 수 있어요.</span></button>`;
- if(n.length){const r=n[0],a=ANN.find(x=>x.id===r.ann);if(a)h+=`<button class="alert" onclick="openAnn('${a.id}')"><b>${ico('bell')} ${esc(nm(r.uid))}님이 ${a.page}페이지에 새로운 코멘트를 남겼어요${n.length>1?' 외 '+(n.length-1)+'개':''}</b><span>눌러서 바로 확인하기</span></button>`}
  h+='<h2>우리의 독서 현황</h2>';
  if(!books.length)h+='<div class="card empty">아직 읽는 책이 없어요.<br>도서관에서 책을 골라 보세요.</div>';
  books.forEach(id=>{const b=bk(id);if(!b)return;const rs=readers(id);h+=`<div class="card"><div class="row">${cover(b)}<div class="grow"><div style="font-weight:700;font-size:18px">${b.t}</div><div class="sub">${rs.length>1?rs.length+'명이 함께 읽는 중':'혼자 읽는 중'}</div></div></div>`;
   rs.forEach(m=>{const p=(m.pos||{})[b.id]||1,s=m.st||0;h+=`<div style="margin-top:14px" class="row">${av(m.id,30)}<div class="grow"><div style="font-weight:600">${esc(nm(m.id))} · ${p}페이지</div><div class="bar"><i style="width:${Math.min(100,p*2)}%;background:${col(m.id)}"></i></div></div>${m.id===myid?`<button class="chip ${STC[s]}" onclick="cyc()">${ST[s]}</button>`:`<span class="chip ${STC[s]}">${ST[s]}</span>`}</div>`});
   h+=`<button class="btn" style="margin-top:18px" onclick="openBook('${b.id}')">이어 읽기</button></div>`});
- const cs=hasBook(myid,'little')?REP.slice().sort((a,b)=>b.t-a.t).slice(0,3):[];
- h+='<h2>최근 남긴 코멘트</h2>'+(cs.length?cs.map(r=>`<button class="card" style="display:block;width:100%;text-align:left" onclick="openAnn('${r.ann}')"><div style="line-height:1.5">"${esc(r.m)}"</div><div class="sub" style="margin-top:8px">${esc(nm(r.uid))} · ${ago(r.t)}${r.uid!==myid&&r.t>seenT?' · <b style="color:var(--blue)">새 댓글</b>':''}</div></button>`).join(''):'<div class="sub">아직 코멘트가 없어요</div>');
  return h}
+function commentList(){const cs=hasBook(myid,'little')?REP.slice().sort((a,b)=>b.t-a.t).slice(0,12):[];
+ const rows=cs.map(r=>{const fresh=r.uid!==myid&&r.t>seenT;return `<button class="li" onclick="closeSheet();openAnn('${r.ann}')"><div class="grow"><div style="line-height:1.5">"${esc(r.m)}"</div><div class="sub" style="margin-top:4px">${esc(nm(r.uid))} · ${ago(r.t)}${fresh?' · <b style="color:var(--blue)">새 댓글</b>':''}</div></div></button>`}).join('');
+ if(cs.some(r=>r.uid!==myid&&r.t>seenT))markSeen();
+ sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">최근 코멘트</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="card" style="padding:4px 16px;margin-top:12px">${rows||'<div class="empty">아직 코멘트가 없어요</div>'}</div>`)}
 async function cyc(){const m=me();await wr('members/'+myid,{...m,id:undefined,pos:m.pos||{},st:((m.st||0)+1)%3,code:m.code})}
 function lib(){return '<h1>도서관</h1><div class="card"><div style="font-weight:700;margin-bottom:8px">공유 코드로 책 받기</div><div class="row"><input id="bcode" maxlength="6" placeholder="책 공유 코드" style="text-transform:uppercase"><button class="btn" style="width:auto;padding:15px 18px" onclick="joinBook()">받기</button></div></div><input id="q" style="margin-top:14px" placeholder="책 제목이나 작가를 검색해보세요" oninput="filt()"><div id="bl" style="margin-top:14px">'+bl('')+'</div>'}
 function bl(q){return '<div class="card" style="padding:6px 20px">'+BOOKS.filter(b=>(b.t+b.a+(b.g||'')).includes(q)).map(b=>{const mine=hasBook(myid,b.id);return `<button class="li" onclick="bookInfo('${b.id}')">${cover(b)}<div class="grow"><div style="font-weight:700">${b.t}</div><div class="sub">${b.a}</div></div><span class="chip">${mine?'내 서재':'고르기'}</span></button>`}).join('')+'</div>'}
