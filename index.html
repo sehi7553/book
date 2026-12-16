@@ -48,10 +48,12 @@ textarea{width:100%;font:inherit;padding:14px;border-radius:14px;border:1.5px so
 .page{position:relative;margin:10px 16px;background:var(--card);border-radius:22px;padding:30px 24px 40px;min-height:420px;font-family:"Noto Serif KR","Nanum Myeongjo",Batang,serif;font-size:18px;line-height:2;user-select:text;-webkit-user-select:text}
 .pno{font-family:Pretendard,-apple-system,sans-serif;font-size:12px;color:var(--mute);margin-bottom:14px}
 .page p{margin:0 0 18px}
-mark{background:var(--hl);color:inherit;border-radius:3px;padding:1px 0}
-.ul{text-decoration:underline;text-decoration-color:var(--blue);text-decoration-thickness:2px;text-underline-offset:5px}
-.cm{background:var(--blueL);border-bottom:2px solid var(--blue);border-radius:3px;cursor:pointer}
-.cm sup{font-family:Pretendard,sans-serif;font-size:11px;font-weight:700;color:#fff;background:var(--blue);border-radius:9px;padding:1px 6px;margin-left:3px}
+.ann{border-radius:3px;cursor:pointer}
+.ann.h{background:var(--hl)}
+.ann.ul{text-decoration:underline;text-decoration-color:var(--blue);text-decoration-thickness:2px;text-underline-offset:5px}
+.ann.cm{box-shadow:inset 0 -2px 0 var(--blue)}
+.ann.cm:not(.h){background:var(--blueL)}
+.ann sup{font-family:Pretendard,sans-serif;font-size:11px;font-weight:700;color:#fff;background:var(--blue);border-radius:9px;padding:1px 6px;margin-left:3px}
 .flash{animation:fl 1.6s}
 @keyframes fl{0%,60%{box-shadow:0 0 0 6px rgba(49,130,246,.35)}100%{box-shadow:0 0 0 0 transparent}}
 .sel{position:fixed;z-index:30;background:#191f28;border-radius:14px;padding:4px;display:flex;gap:2px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-family:Pretendard,sans-serif}
@@ -193,11 +195,21 @@ function copyLink(){const url=location.href;navigator.clipboard.writeText(url).t
 /* reader */
 function openBook(id){if(id!=='little'){toast('이 책의 본문은 준비 중이에요');return}view='read';page=(me().pos||{}).little||32;if(!PAGES[page])page=32;render()}
 function openAnn(id){const a=ANN.find(x=>x.id===id);if(!a)return;view='read';page=a.page;flash=id;markSeen();render()}
-function paraHTML(pg,i){const t=PAGES[pg][i],as=ANN.filter(a=>a.page===pg&&a.p===i).sort((a,b)=>a.s-b.s);let o='',c=0;
- as.forEach(a=>{if(a.s<c)return;o+=esc(t.slice(c,a.s));const x=esc(t.slice(a.s,a.e));
-  if(a.type==='c')o+=`<span class="cm${flash===a.id?' flash':''}" onclick="openAnn2('${a.id}')">${x}<sup>${reps(a.id).length}</sup></span>`;
-  else if(a.type==='h')o+=`<mark>${x}</mark>`;else o+=`<span class="ul">${x}</span>`;c=a.e});
- return o+esc(t.slice(c))}
+function paraHTML(pg,i){const t=PAGES[pg][i],as=ANN.filter(a=>a.page===pg&&a.p===i&&a.e>a.s);
+ const cuts=new Set([0,t.length]);as.forEach(a=>{cuts.add(Math.max(0,Math.min(t.length,a.s)));cuts.add(Math.max(0,Math.min(t.length,a.e)))});
+ const pts=[...cuts].sort((a,b)=>a-b);let o='';
+ for(let k=0;k<pts.length-1;k++){const s=pts[k],e=pts[k+1];if(s>=e)continue;const x=esc(t.slice(s,e)),hit=as.filter(a=>a.s<=s&&e<=a.e);
+  if(!hit.length){o+=x;continue}
+  const cls=['ann'];if(hit.some(a=>a.type==='h'))cls.push('h');if(hit.some(a=>a.type==='u'))cls.push('ul');if(hit.some(a=>a.type==='c'))cls.push('cm');
+  const cmt=hit.find(a=>a.type==='c'),badge=cmt&&e===Math.min(t.length,cmt.e)?`<sup>${reps(cmt.id).length}</sup>`:'';
+  o+=`<span class="${cls.join(' ')}${hit.some(a=>a.id===flash)?' flash':''}" onclick="markSheet(${pg},${i},${s})">${x}${badge}</span>`}
+ return o}
+function origAt(p,node,offset){
+ if(!node)return 0;
+ if(node.nodeType!==3){const kids=node.childNodes;if(!kids.length)return 0;if(offset>=kids.length){const last=kids[kids.length-1];return origAt(p,last,last.nodeType===3?last.textContent.length:last.childNodes.length)}return origAt(p,kids[offset],0)}
+ const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n,count=0;
+ while((n=w.nextNode())){const badge=n.parentElement&&n.parentElement.closest('sup');if(n===node)return count+(badge?0:offset);if(!badge)count+=n.textContent.length}
+ return count}
 function stkH(s){const mine=s.uid===myid;return `<div class="stk ${s.kind==='note'?'note':'emo'}" data-id="${s.id}" style="left:${s.x}%;top:${s.y}%">${s.kind==='note'?`<div class="sub" style="font-size:11px;color:#8a6d00">${esc(nm(s.uid))}</div><div ${mine?'contenteditable="true"':''} onblur="noteTx('${s.id}',this.textContent)" style="outline:0;min-height:36px">${esc(s.text)}</div>`:s.emoji}${mine?`<button class="x" onclick="delS('${s.id}')">✕</button>`:''}</div>`}
 function renderReader(){
  const pgs=Object.keys(PAGES).map(Number),i=pgs.indexOf(page);
@@ -214,22 +226,32 @@ document.addEventListener('selectionchange',()=>{const old=$('.sel'),s=getSelect
  if(view!=='read'||!s.rangeCount||s.isCollapsed){if(old)old.remove();selInfo=null;return}
  const r=s.getRangeAt(0),n=r.startContainer.nodeType===3?r.startContainer.parentElement:r.startContainer,p=n.closest&&n.closest('p[data-p]');
  if(!p||!p.contains(r.endContainer))return;
- const pre=document.createRange();pre.selectNodeContents(p);pre.setEnd(r.startContainer,r.startOffset);const st=pre.toString().length,tx=r.toString();
- selInfo={p:+p.dataset.p,s:st,e:st+tx.length,text:tx};if(old)old.remove();
+ const st=origAt(p,r.startContainer,r.startOffset),en=origAt(p,r.endContainer,r.endOffset),a0=Math.min(st,en),b0=Math.max(st,en);
+ const tx=PAGES[page][+p.dataset.p].slice(a0,b0);if(!tx){if(old)old.remove();selInfo=null;return}
+ selInfo={p:+p.dataset.p,s:a0,e:b0,text:tx};if(old)old.remove();
  const b=r.getBoundingClientRect(),d=document.createElement('div');d.className='sel';d.style.top=Math.max(8,b.top-56)+'px';d.style.left=Math.min(innerWidth-230,Math.max(8,b.left))+'px';
  d.innerHTML='<button data-a="c">💬 코멘트</button><button data-a="h">형광펜</button><button data-a="u">밑줄</button>';
  d.onmousedown=e=>e.preventDefault();d.ontouchstart=e=>e.preventDefault();
  d.onclick=e=>{const a=e.target.dataset.a;if(!a||!selInfo)return;const si=selInfo;getSelection().removeAllRanges();d.remove();mk(a,si)};document.body.appendChild(d)});
+const ANAME={c:'코멘트',h:'형광펜',u:'밑줄'};
 async function mk(a,si){
- if(ANN.some(x=>x.page===page&&x.p===si.p&&x.s<si.e&&si.s<x.e)){toast('이미 표시된 문장이에요');return}
+ if(ANN.some(x=>x.page===page&&x.p===si.p&&x.type===a&&x.s<si.e&&si.s<x.e)){toast(a==='c'?'이미 코멘트가 있는 구간이에요':a==='h'?'이미 형광펜이 있는 구간이에요':'이미 밑줄이 있는 구간이에요');return}
  const id=uid(),o={page,p:si.p,s:si.s,e:si.e,text:si.text,type:a,uid:myid,t:Date.now()};
  if(a==='c'){newAnn=[id,o];commentSheet(id,o)}else{await wr('ann/'+id,o);toast(a==='h'?'형광펜을 칠했어요':'밑줄을 그었어요')}}
+function markSheet(pg,pi,at){const list=ANN.filter(a=>a.page===pg&&a.p===pi&&a.s<=at&&at<a.e);
+ if(list.length===1&&list[0].type==='c'){commentSheet(list[0].id,list[0]);return}
+ if(!list.length)return;openAnnId=null;
+ const rows=list.map(a=>`<div class="li"><div class="grow"><div class="name">${ANAME[a.type]||'표시'}</div><div class="sub">"${esc(a.text)}"</div></div><button class="chip" onclick="delAnn('${a.id}')">지우기</button></div>`).join('');
+ const cmt=list.find(a=>a.type==='c');
+ sheet(`<div class="row"><div style="font-weight:700;font-size:18px" class="grow">표시</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="card" style="padding:6px 16px;margin-top:12px">${rows}</div>${cmt?`<div id="th" style="margin-top:14px">${thHTML(cmt.id)}</div><textarea id="ct" rows="2" placeholder="답글을 입력하세요"></textarea><button class="btn" style="margin-top:12px" onclick="postC('${cmt.id}')">답글 달기</button>`:''}`)}
+async function delAnn(id){const a=ANN.find(x=>x.id===id);if(a&&a.type==='c'){for(const r of reps(id))await del('replies/'+r.id)}
+ await del('ann/'+id);if(newAnn&&newAnn[0]===id)newAnn=null;closeSheet();toast('표시를 지웠어요')}
 let newAnn=null;
 function openAnn2(id){commentSheet(id,ANN.find(x=>x.id===id))}
 function thHTML(id){return reps(id).map(m=>`<div class="msg ${m.uid===myid?'me':''}">${av(m.uid,32)}<div><div class="nm">${esc(nm(m.uid))} · ${ago(m.t)}</div><div class="bub">${esc(m.m)}</div></div></div>`).join('')}
 function commentSheet(id,a){if(!a)return;openAnnId=id;const has=reps(id).length;
  sheet(`<div class="row"><div style="font-weight:700;font-size:18px" class="grow">${has?'문장 속 대화':'코멘트 달기'}</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="quote">"${esc(a.text)}"</div><div id="th">${thHTML(id)}</div>
- <textarea id="ct" rows="2" placeholder="${has?'답글을 입력하세요':'이 문장에 대한 생각을 남겨보세요'}"></textarea><button class="btn" style="margin-top:12px" onclick="postC('${id}')">${has?'답글 달기':'코멘트 달기'}</button>`);if(!ANN.find(x=>x.id===id))openAnnId=null;if(has)markSeen()}
+ <textarea id="ct" rows="2" placeholder="${has?'답글을 입력하세요':'이 문장에 대한 생각을 남겨보세요'}"></textarea><button class="btn" style="margin-top:12px" onclick="postC('${id}')">${has?'답글 달기':'코멘트 달기'}</button>${ANN.some(x=>x.id===id)?'<button class="btn ghost" style="margin-top:8px" onclick="delAnn(\''+id+'\')">이 표시 지우기</button>':''}`);if(!ANN.some(x=>x.id===id))openAnnId=null;if(has)markSeen()}
 function refreshThread(){const t=$('#th');if(t)t.innerHTML=thHTML(openAnnId)}
 async function postC(id){const v=$('#ct').value.trim();if(!v)return toast('내용을 입력해주세요');
  if(newAnn&&newAnn[0]===id){await wr('ann/'+id,newAnn[1]);newAnn=null}
