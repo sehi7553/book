@@ -5,6 +5,9 @@
 <title>교환독서</title>
 <meta name="claude:search" content="친구와 같은 책을 읽으며 실시간으로 문장마다 댓글을 나누는 공동 독서 노트 앱입니다. 책을 고르고, 문장을 드래그해 코멘트·형광펜·밑줄을 남기고, 글자와 스티커를 붙입니다. 토스처럼 깔끔한 파란색 모바일 앱 디자인입니다.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f2f4f6;--card:#fff;--tx:#191f28;--sub:#6b7684;--mute:#b0b8c1;--line:#e5e8eb;--blue:#3182f6;--blueL:#e8f3ff;--hl:#fff2a8;--red:#f04452;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101113;--card:#1c1d20;--tx:#f2f4f6;--sub:#9ea4ae;--mute:#5a5f68;--line:#2c2e33;--blueL:#16283f;--hl:#5c5214}}
@@ -94,7 +97,7 @@ textarea{width:100%;font:inherit;padding:14px;border-radius:14px;border:1.5px so
 .sel button{color:#fff;padding:9px 12px;font-size:14px;font-weight:600;border-radius:10px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .sel button:active{background:#333d4b}
 .stk{position:absolute;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;z-index:5}
-.stk.txt{color:var(--tx);font-family:Pretendard,-apple-system,sans-serif;font-weight:700;line-height:1.35;max-width:78%;padding:8px;transform-origin:center}
+.stk.txt{color:var(--tx);font-family:"Nanum Pen Script","휴먼편지체",cursive;font-weight:400;letter-spacing:.01em;line-height:1.45;max-width:78%;padding:8px;transform-origin:center}
 .stk.txt .body{outline:0;min-width:24px;white-space:pre-wrap;word-break:break-word}
 .stk.txt .body[contenteditable="true"]{user-select:text;-webkit-user-select:text;cursor:text}
 .stk.emo,.stk.mark{font-size:40px;line-height:1;transform-origin:center}
