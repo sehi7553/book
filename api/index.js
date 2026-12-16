@@ -64,21 +64,33 @@ async function roomDoc(client = pool) {
   return r.rows[0].doc;
 }
 
+function normLogin(s) {
+  return String(s || "").trim().toLowerCase();
+}
+
+function validLogin(s) {
+  return /^[a-z0-9_가-힣]{3,20}$/.test(s);
+}
+
 async function signup(body) {
   const name = String(body.name || "").trim().slice(0, 20);
+  const code = normLogin(body.login || body.code);
   const password = String(body.password || "");
   if (!name) return { error: "name", status: 400 };
+  if (!validLogin(code)) return { error: "id", status: 400 };
   if (password.length < 4 || password.length > 32) return { error: "pw", status: 400 };
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     const doc = await roomDoc(client);
     const used = new Set();
-    Object.values((doc.cols && doc.cols.members) || {}).forEach((m) => { if (m && m.code) used.add(String(m.code).toUpperCase()); });
+    Object.values((doc.cols && doc.cols.members) || {}).forEach((m) => { if (m && m.code) used.add(String(m.code).toLowerCase()); });
     const taken = await client.query("select code from account");
-    taken.rows.forEach((row) => used.add(row.code));
-    const code = makeCode(6, used);
-    if (!code) throw new Error("code");
+    taken.rows.forEach((row) => used.add(String(row.code).toLowerCase()));
+    if (used.has(code)) {
+      await client.query("ROLLBACK");
+      return { error: "taken", status: 409 };
+    }
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const hash = await hashPass(password);
     await client.query("insert into account(code, uid, hash) values ($1,$2,$3)", [code, id, hash]);
@@ -95,6 +107,7 @@ async function signup(body) {
     return { id, name, code };
   } catch (e) {
     await client.query("ROLLBACK");
+    if (e && e.code === "23505") return { error: "taken", status: 409 };
     throw e;
   } finally {
     client.release();
@@ -102,32 +115,32 @@ async function signup(body) {
 }
 
 async function login(body) {
-  const code = String(body.code || "").trim().toUpperCase();
+  const code = normLogin(body.login || body.code);
   const password = String(body.password || "");
-  if (!/^[A-Z0-9]{4,8}$/.test(code) || password.length < 4) return null;
-  const row = await pool.query("select uid, hash from account where code=$1", [code]);
+  if (!validLogin(code) || password.length < 4) return null;
+  const row = await pool.query("select uid, hash, code from account where lower(code)=$1", [code]);
   if (!row.rows[0] || !(await checkPass(password, row.rows[0].hash))) return null;
   const doc = await roomDoc();
   const id = row.rows[0].uid;
   const name = (doc.names && doc.names[id]) || "친구";
-  return { id, name, code };
+  return { id, name, code: row.rows[0].code };
 }
 
 async function setpass(body) {
   const id = String(body.id || "");
-  const code = String(body.code || "").trim().toUpperCase();
+  const code = normLogin(body.code);
   const password = String(body.password || "");
-  if (!/^[\w-]{1,40}$/.test(id) || !/^[A-Z0-9]{4,8}$/.test(code)) return { error: "who", status: 403 };
+  if (!/^[\w-]{1,40}$/.test(id) || !validLogin(code)) return { error: "who", status: 403 };
   if (password.length < 4 || password.length > 32) return { error: "pw", status: 400 };
   const doc = await roomDoc();
   const member = doc.cols && doc.cols.members && doc.cols.members[id];
-  if (!member || String(member.code || "").toUpperCase() !== code) return { error: "who", status: 403 };
-  const acc = await pool.query("select hash from account where code=$1", [code]);
+  if (!member || String(member.code || "").toLowerCase() !== code) return { error: "who", status: 403 };
+  const acc = await pool.query("select hash from account where lower(code)=$1", [code]);
   if (acc.rows[0]) {
     if (!(await checkPass(String(body.old || ""), acc.rows[0].hash))) return { error: "login", status: 401 };
-    await pool.query("update account set hash=$1 where code=$2", [await hashPass(password), code]);
+    await pool.query("update account set hash=$1 where lower(code)=$2", [await hashPass(password), code]);
   } else {
-    await pool.query("insert into account(code, uid, hash) values ($1,$2,$3)", [code, id, await hashPass(password)]);
+    await pool.query("insert into account(code, uid, hash) values ($1,$2,$3)", [String(member.code), id, await hashPass(password)]);
   }
   const next = { ...member, pass: true };
   await pool.query(

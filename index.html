@@ -162,31 +162,28 @@ function boot(){
  db.collection('data/users/'+myid).doc('seen').onSnapshot(s=>{seenT=s.exists?(s.data().t||0):0;upd()});
  ensureMe();render()}
 function gate(mode){
- if(mode==='login'){app.innerHTML='<div class="scroll"><h1>로그인</h1><div class="sub" style="margin-bottom:16px">회원번호와 비밀번호를 입력하면 서재가 그대로 열려요.</div><input id="code" maxlength="6" autocomplete="username" placeholder="회원번호" style="text-transform:uppercase;margin-bottom:8px"><input id="pw" type="password" maxlength="32" autocomplete="current-password" placeholder="비밀번호"><button class="btn" id="go" style="margin-top:12px">로그인</button><button class="btn ghost" id="alt" style="margin-top:8px">처음이에요</button></div>';
-  $('#go').onclick=doLogin;$('#alt').onclick=()=>gate('join');$('#pw').onkeydown=e=>{if(e.key==='Enter')doLogin()};return}
- if(mode==='join'){app.innerHTML='<div class="scroll"><h1>시작하기</h1><div class="sub" style="margin-bottom:16px">이름과 비밀번호를 정하면 회원번호가 생겨요. 그 번호로 다시 들어올 수 있어요.</div><input id="nm" maxlength="20" autocomplete="nickname" placeholder="이름" style="margin-bottom:8px"><input id="pw" type="password" maxlength="32" autocomplete="new-password" placeholder="비밀번호" style="margin-bottom:8px"><input id="pw2" type="password" maxlength="32" autocomplete="new-password" placeholder="비밀번호 확인"><button class="btn" id="go" style="margin-top:12px">가입하고 시작하기</button><button class="btn ghost" id="alt" style="margin-top:8px">이미 회원번호가 있어요</button></div>';
-  $('#go').onclick=signup;$('#alt').onclick=()=>gate('login');return}
- app.innerHTML='<div class="scroll"><h1>같이 읽어요</h1><div class="sub" style="margin-bottom:16px">친구와 같은 책을 읽어요. 회원번호와 비밀번호로 다시 들어올 수 있어요.</div><button class="btn" id="in">로그인</button><button class="btn ghost" id="up" style="margin-top:8px">처음이에요</button></div>';
- $('#in').onclick=()=>gate('login');$('#up').onclick=()=>gate('join')}
+ if(mode==='join'){app.innerHTML='<div class="scroll"><h1>회원가입</h1><div class="sub" style="margin-bottom:16px">닉네임, 아이디, 비밀번호만 정하면 돼요.</div><input id="nm" maxlength="20" autocomplete="nickname" placeholder="닉네임" style="margin-bottom:8px"><input id="login" maxlength="20" autocomplete="username" placeholder="아이디" style="margin-bottom:8px"><input id="pw" type="password" maxlength="32" autocomplete="new-password" placeholder="비밀번호"><button class="btn" id="go" style="margin-top:12px">회원가입</button><button class="btn ghost" id="alt" style="margin-top:8px">로그인으로 돌아가기</button></div>';
+  $('#go').onclick=signup;$('#alt').onclick=()=>gate();return}
+ app.innerHTML='<div class="scroll"><h1>로그인</h1><div class="sub" style="margin-bottom:16px">아이디와 비밀번호를 입력해주세요.</div><input id="code" maxlength="20" autocomplete="username" placeholder="아이디" style="margin-bottom:8px"><input id="pw" type="password" maxlength="32" autocomplete="current-password" placeholder="비밀번호"><button class="btn" id="go" style="margin-top:12px">로그인</button><button class="btn ghost" id="alt" style="margin-top:8px">아이디가 없나요? 회원가입</button></div>';
+ $('#go').onclick=doLogin;$('#alt').onclick=()=>gate('join');$('#pw').onkeydown=e=>{if(e.key==='Enter')doLogin()}}
 async function authPost(body){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,data}}
 async function enter(id,name){localStorage.setItem('book-id',id);localStorage.setItem('book-name',name);localStorage.setItem('book-pass','1');await startShared(name)}
-async function signup(){const name=$('#nm').value.trim(),pw=$('#pw').value,pw2=$('#pw2').value;
- if(!name)return toast('이름을 입력해주세요');if(pw.length<4)return toast('비밀번호는 4자 이상이에요');if(pw!==pw2)return toast('비밀번호가 서로 달라요');
- let out;try{out=await authPost({op:'signup',name,password:pw})}catch(e){return toast('연결하지 못했어요')}
- if(!out.ok)return toast('가입하지 못했어요. 다시 시도해주세요');
- await enter(out.data.id,out.data.name);
- sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">가입했어요</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="sub" style="margin-top:8px">이 회원번호와 비밀번호를 기억해 주세요. 다른 기기에서도 이걸로 들어올 수 있어요.</div><div class="code">${out.data.code}</div><button class="btn" onclick="copyText('${out.data.code}')">번호 복사하기</button>`)}
-async function doLogin(){const code=$('#code').value.trim().toUpperCase(),pw=$('#pw').value;
- if(!code||!pw)return toast('회원번호와 비밀번호를 입력해주세요');
- let out;try{out=await authPost({op:'login',code,password:pw})}catch(e){return toast('연결하지 못했어요')}
- if(!out.ok)return toast('회원번호나 비밀번호가 달라요');
+async function signup(){const name=$('#nm').value.trim(),login=$('#login').value.trim(),pw=$('#pw').value;
+ if(!name)return toast('닉네임을 입력해주세요');if(!/^[A-Za-z0-9_가-힣]{3,20}$/.test(login))return toast('아이디는 3~20자, 영문·숫자·한글만 가능해요');if(pw.length<4)return toast('비밀번호는 4자 이상이에요');
+ let out;try{out=await authPost({op:'signup',name,login,password:pw})}catch(e){return toast('연결하지 못했어요')}
+ if(!out.ok)return toast(out.data.error==='taken'?'이미 있는 아이디예요':out.data.error==='id'?'아이디는 3~20자, 영문·숫자·한글만 가능해요':'가입하지 못했어요. 다시 시도해주세요');
+ await enter(out.data.id,out.data.name);toast('가입했어요')}
+async function doLogin(){const code=$('#code').value.trim(),pw=$('#pw').value;
+ if(!code||!pw)return toast('아이디와 비밀번호를 입력해주세요');
+ let out;try{out=await authPost({op:'login',login:code,password:pw})}catch(e){return toast('연결하지 못했어요')}
+ if(!out.ok)return toast('아이디나 비밀번호가 달라요');
  await enter(out.data.id,out.data.name)}
 function logout(){localStorage.removeItem('book-id');localStorage.removeItem('book-name');localStorage.removeItem('book-pass');location.reload()}
 function passSheet(){const code=me().code||'';
- sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">비밀번호 만들기</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="sub" style="margin:8px 0 12px">회원번호 ${esc(code)}와 함께 쓰면 다른 기기에서도 들어올 수 있어요.</div><input id="pw" type="password" maxlength="32" placeholder="비밀번호"><input id="pw2" type="password" maxlength="32" placeholder="비밀번호 확인" style="margin-top:8px"><button class="btn" style="margin-top:12px" onclick="savePass()">저장하기</button>`)}
+ sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">비밀번호 만들기</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="sub" style="margin:8px 0 12px">아이디 ${esc(code)}와 함께 쓰면 다른 기기에서도 들어올 수 있어요.</div><input id="pw" type="password" maxlength="32" placeholder="비밀번호"><input id="pw2" type="password" maxlength="32" placeholder="비밀번호 확인" style="margin-top:8px"><button class="btn" style="margin-top:12px" onclick="savePass()">저장하기</button>`)}
 async function savePass(){const pw=($('#pw')&&$('#pw').value)||'',pw2=($('#pw2')&&$('#pw2').value)||'';
  if(pw.length<4)return toast('비밀번호는 4자 이상이에요');if(pw!==pw2)return toast('비밀번호가 서로 달라요');
- await ensureMe();const code=me().code;if(!code||code==='······')return toast('회원번호를 아직 만들지 못했어요');
+ await ensureMe();const code=me().code;if(!code||code==='······')return toast('아이디를 아직 만들지 못했어요');
  let out;try{out=await authPost({op:'setpass',id:myid,code,password:pw})}catch(e){return toast('연결하지 못했어요')}
  if(!out.ok)return toast(out.status===401?'이미 비밀번호가 있어요':'비밀번호를 만들지 못했어요');
  const m=M.find(x=>x.id===myid);if(m)m.pass=true;localStorage.setItem('book-pass','1');closeSheet();toast('비밀번호를 만들었어요');render()}
@@ -226,7 +223,7 @@ function render(){
  app.innerHTML=h;restoreInputs(saved);landed=null}
 function home(){
  const books=myBookIds(),n=notif().filter(()=>hasBook(myid,'little'));let h='<h1>오늘도 같이 읽어요</h1>';
- if(myid&&me().code&&!me().pass)h+=`<button class="alert" onclick="passSheet()"><b>비밀번호를 만들어 주세요</b><span>다른 기기에서도 회원번호로 이어볼 수 있어요.</span></button>`;
+ if(myid&&me().code&&!me().pass)h+=`<button class="alert" onclick="passSheet()"><b>비밀번호를 만들어 주세요</b><span>다른 기기에서도 이 아이디로 이어볼 수 있어요.</span></button>`;
  if(n.length){const r=n[0],a=ANN.find(x=>x.id===r.ann);if(a)h+=`<button class="alert" onclick="openAnn('${a.id}')"><b>🔔 ${esc(nm(r.uid))}님이 ${a.page}페이지에 새로운 코멘트를 남겼어요${n.length>1?' 외 '+(n.length-1)+'개':''}</b><span>눌러서 바로 확인하기</span></button>`}
  h+='<h2>우리의 독서 현황</h2>';
  if(!books.length)h+='<div class="card empty">아직 읽는 책이 없어요.<br>도서관에서 책을 골라 보세요.</div>';
@@ -265,9 +262,9 @@ function mine(){const r=myBookIds().map(id=>({id})),st=me().st||0;
 function row(b0){const b=bk(b0.id);if(!b)return '';const p=(me().pos||{})[b.id]||1;return `<div class="card${landed===b.id?' land':''}"><button class="row" style="width:100%;text-align:left" onclick="openBook('${b.id}')">${cover(b)}<div class="grow"><div style="font-weight:700">${b.t}</div><div class="sub">${p}페이지</div></div></button><button class="btn ghost" style="margin-top:12px" onclick="share('${b.id}')">같이 읽기</button></div>`}
 function fr(){return friends()}
 function friends(){const code=(me().code)||'······',pals=myPals();
- return `<h1>친구</h1><div class="card"><div style="font-weight:700">내 회원번호</div><div class="code">${code}</div><div class="sub" style="margin-bottom:12px">${me().pass?'이 번호와 비밀번호로 다시 들어올 수 있어요.':'이 번호를 기억하고, 비밀번호를 만들어 두세요.'}</div><button class="btn ghost" onclick="copyText('${code}')">번호 복사하기</button>${me().pass?'':`<button class="btn" style="margin-top:8px" onclick="passSheet()">비밀번호 만들기</button>`}<button class="btn ghost" style="margin-top:8px" onclick="logout()">로그아웃</button></div><div class="card"><div style="font-weight:700;margin-bottom:8px">친구 추가</div><div class="row"><input id="fcode" maxlength="6" placeholder="친구 회원번호" style="text-transform:uppercase"><button class="btn" style="width:auto;padding:15px 18px" onclick="addFriend()">추가</button></div></div><h2>함께하는 친구 ${pals.length}명</h2><div class="card" style="padding:6px 20px">${pals.map(m=>`<div class="li">${av(m.id)}<div class="grow"><div style="font-weight:600">${esc(nm(m.id))}</div><div class="sub">${esc(m.code||'')}</div></div><span class="chip ${STC[m.st||0]}">${ST[m.st||0]}</span></div>`).join('')||'<div class="empty">아직 추가한 친구가 없어요</div>'}</div>`}
-async function addFriend(){const code=(($('#fcode')&&$('#fcode').value)||'').trim().toUpperCase();if(!code)return toast('회원번호를 입력해주세요');
- const m=M.find(x=>(x.code||'')===code);if(!m)return toast('없는 회원번호예요');if(m.id===myid)return toast('내 번호예요');
+ return `<h1>친구</h1><div class="card"><div style="font-weight:700">내 아이디</div><div class="code" style="letter-spacing:0;font-size:22px;word-break:break-all">${esc(code)}</div><div class="sub" style="margin-bottom:12px">${me().pass?'이 아이디와 비밀번호로 다시 들어올 수 있어요.':'비밀번호를 만들어 두면 다른 기기에서도 들어올 수 있어요.'}</div><button class="btn ghost" onclick="copyText('${code}')">아이디 복사하기</button>${me().pass?'':`<button class="btn" style="margin-top:8px" onclick="passSheet()">비밀번호 만들기</button>`}<button class="btn ghost" style="margin-top:8px" onclick="logout()">로그아웃</button></div><div class="card"><div style="font-weight:700;margin-bottom:8px">친구 추가</div><div class="row"><input id="fcode" maxlength="20" placeholder="친구 아이디"><button class="btn" style="width:auto;padding:15px 18px" onclick="addFriend()">추가</button></div></div><h2>함께하는 친구 ${pals.length}명</h2><div class="card" style="padding:6px 20px">${pals.map(m=>`<div class="li">${av(m.id)}<div class="grow"><div style="font-weight:600">${esc(nm(m.id))}</div><div class="sub">${esc(m.code||'')}</div></div><span class="chip ${STC[m.st||0]}">${ST[m.st||0]}</span></div>`).join('')||'<div class="empty">아직 추가한 친구가 없어요</div>'}</div>`}
+async function addFriend(){const code=(($('#fcode')&&$('#fcode').value)||'').trim().toLowerCase();if(!code)return toast('아이디를 입력해주세요');
+ const m=M.find(x=>String(x.code||'').toLowerCase()===code);if(!m)return toast('없는 아이디예요');if(m.id===myid)return toast('내 아이디예요');
  const mine=new Set(((PALS.find(p=>p.id===myid)||{}).ids)||[]);if(mine.has(m.id))return toast('이미 친구예요');
  mine.add(m.id);await wr('pals/'+myid,{ids:[...mine]});
  const theirs=new Set(((PALS.find(p=>p.id===m.id)||{}).ids)||[]);theirs.add(myid);await wr('pals/'+m.id,{ids:[...theirs]});
