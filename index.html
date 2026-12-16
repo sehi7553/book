@@ -104,6 +104,15 @@ textarea{width:100%;font:inherit;padding:14px;border-radius:14px;border:1.5px so
 .facts div:first-child{grid-column:1 / -1}
 .facts span{display:block;font-size:12px;color:var(--sub);margin-bottom:2px}
 .facts b{font-size:15px;font-weight:700}
+.binfo{position:relative;padding-top:4px}
+.binfo .iconbtn{position:absolute;right:-8px;top:-8px}
+.binfo .cover.lg{width:120px;height:168px;font-size:16px;padding:14px;border-radius:14px;margin:20px auto 16px;box-shadow:0 14px 28px rgba(25,31,40,.18)}
+.binfo .bt{font-size:22px;font-weight:700;text-align:center;line-height:1.35}
+.binfo .who{text-align:center;margin-top:4px}
+.facts.even{grid-template-columns:repeat(3,1fr);margin-top:18px}
+.facts.even div{grid-column:auto;text-align:center;padding:12px 6px}
+.binfo .blurb{margin:16px 0 6px;font-size:15px;line-height:1.65}
+.binfo .hint{font-size:12px;color:var(--mute);margin:0 0 16px}
 .msg{display:flex;gap:10px;margin-bottom:14px}
 .bub{background:var(--bg);padding:10px 14px;border-radius:4px 16px 16px 16px;font-size:15px;line-height:1.5}
 .msg .nm{font-size:12px;color:var(--sub);margin-bottom:4px}
@@ -276,8 +285,8 @@ function commentList(){const cs=hasBook(myid,'little')?REP.slice().sort((a,b)=>b
 async function cyc(){const m=me();await wr('members/'+myid,{...m,id:undefined,pos:m.pos||{},st:((m.st||0)+1)%3,code:m.code})}
 function lib(){return '<h1>도서관</h1><div class="card"><div style="font-weight:700;margin-bottom:8px">공유 코드로 책 받기</div><div class="row"><input id="bcode" maxlength="6" placeholder="책 공유 코드" style="text-transform:uppercase"><button class="btn" style="width:auto;padding:15px 18px" onclick="joinBook()">받기</button></div></div><input id="q" style="margin-top:14px" placeholder="책 제목이나 작가를 검색해보세요" oninput="filt()"><div id="bl" style="margin-top:14px">'+bl('')+'</div>'}
 function bl(q){return '<div class="card" style="padding:6px 20px">'+BOOKS.filter(b=>(b.t+b.a+(b.g||'')).includes(q)).map(b=>{const mine=hasBook(myid,b.id);return `<button class="li" onclick="bookInfo('${b.id}')">${cover(b)}<div class="grow"><div style="font-weight:700">${b.t}</div><div class="sub">${b.a}</div></div><span class="chip">${mine?'내 서재':'고르기'}</span></button>`}).join('')+'</div>'}
-function bookInfo(id){const b=bk(id);if(!b)return;
- sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">책 정보</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="row" style="align-items:flex-start;margin-top:16px">${cover(b,1)}<div class="grow"><div style="font-weight:700;font-size:20px">${esc(b.t)}</div><div class="sub" style="margin-top:4px">${esc(b.a)}</div></div></div><div class="facts"><div><span>장르</span><b>${esc(b.g||'')}</b></div><div><span>분량</span><b>${esc(b.n||'')}</b></div><div><span>처음 나온 해</span><b>${b.y}년</b></div></div><div class="sub" style="margin:8px 0 12px">쪽수는 한국어 완역본마다 조금씩 달라요.</div><div class="quote">${esc(b.d||'')}</div><button class="btn" onclick="readAlone('${id}')">${hasBook(myid,id)?'내 서재로 가기':'서재에 담기'}</button>`)}
+function bookInfo(id){const b=bk(id);if(!b)return;const owned=hasBook(myid,id);
+ sheet(`<div class="binfo"><button class="iconbtn" onclick="closeSheet()" aria-label="닫기">✕</button>${cover(b,1)}<div class="bt">${esc(b.t)}</div><div class="sub who">${esc(b.a)}</div><div class="facts even"><div><span>장르</span><b>${esc(b.g||'')}</b></div><div><span>분량</span><b>${esc(b.n||'')}</b></div><div><span>연도</span><b>${b.y}</b></div></div><div class="blurb">${esc(b.d||'')}</div><div class="hint">쪽수는 한국어 완역본마다 조금씩 달라요.</div><button class="btn" onclick="readAlone('${id}')">${owned?'내 서재로 가기':'서재에 담기'}</button></div>`)}
 function flyToShelf(src){if(!src||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const r=src.getBoundingClientRect(),fly=src.cloneNode(true);fly.removeAttribute('id');fly.classList.add('fly');
  fly.style.left=r.left+'px';fly.style.top=r.top+'px';fly.style.width=r.width+'px';fly.style.height=r.height+'px';document.body.appendChild(fly);
  const tab=document.querySelector('.tabs button:nth-child(3)'),t=tab?tab.getBoundingClientRect():{left:innerWidth*.62,top:innerHeight-52,width:48,height:40};
