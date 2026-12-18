@@ -514,9 +514,11 @@ function renderReader(){
  sc.addEventListener('pointerup',e=>{if(!navTap)return;const start=navTap;navTap=null;if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>8)return;if(getSelection()&&!getSelection().isCollapsed)return;navOn=!navOn;const bar=$('#navpop');if(bar)bar.classList.toggle('on',navOn)});
  if(flash){const f=document.querySelector('.flash');if(f)f.scrollIntoView({block:'center'});const id=flash;flash=null;setTimeout(()=>openAnn2(id),500)}}
 function jumpPage(el){const pages=bookText()||[],n=parseInt(String(el&&el.value||'').replace(/\D/g,''),10);if(!pages.length)return;if(!n||n<1||n>pages.length){if(el)el.value=page;toast('1부터 '+pages.length+'쪽 사이예요');return}if(n!==page)go(n-1)}
-async function go(i){const pages=bookText()||[];if(!pages[i])return;page=i+1;selInfo=null;const m=me();await wr('members/'+myid,{...m,id:undefined,pos:{...(m.pos||{}),[reading]:page},st:m.st||0,t:Date.now(),code:m.code});renderReader()}
+let going=false;
+async function go(i){const pages=bookText()||[];if(going||!pages[i])return;going=true;page=i+1;selInfo=null;const m=me();try{await wr('members/'+myid,{...m,id:undefined,pos:{...(m.pos||{}),[reading]:page},st:m.st||0,t:Date.now(),code:m.code})}finally{going=false;if(view==='read')renderReader()}}
 function leave(){selInfo=null;navOn=false;view=null;render()}
 let navOn=false,selInfo=null;
+document.addEventListener('keydown',e=>{if(view!=='read'||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;const t=e.target;if(t&&(t.isContentEditable||(t.closest&&t.closest('input,textarea,[contenteditable="true"]'))))return;if($('#sheet')&&$('#sheet').classList.contains('on'))return;e.preventDefault();go(e.key==='ArrowLeft'?page-2:page)});
 document.addEventListener('selectionchange',()=>{const old=$('.sel'),s=getSelection();
  if(view!=='read'||!s.rangeCount||s.isCollapsed){if(old)old.remove();return}
  const r=s.getRangeAt(0),n=r.startContainer.nodeType===3?r.startContainer.parentElement:r.startContainer,p=n.closest&&n.closest('p[data-p]');
