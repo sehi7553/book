@@ -113,16 +113,18 @@ textarea{width:100%;font:inherit;padding:14px;border-radius:5px;border:1.5px sol
 @keyframes fl{0%,60%{box-shadow:0 0 0 6px rgba(49,130,246,.35)}100%{box-shadow:0 0 0 0 transparent}}
 .sel{position:fixed;z-index:30;background:#191f28;border-radius:5px;padding:4px;display:flex;flex-wrap:wrap;gap:2px;max-width:calc(100vw - 16px);box-shadow:0 6px 20px rgba(0,0,0,.25);font-family:Pretendard,sans-serif}
 .sel button{color:#fff;padding:9px 10px;font-size:14px;font-weight:600;border-radius:5px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.letter{position:relative;border-radius:5px;padding:28px 20px 20px;min-height:200px;margin-top:14px;box-shadow:0 10px 24px rgba(25,31,40,.08)}
+.letter{position:relative;border-radius:5px;padding:28px 20px 20px;min-height:280px;margin-top:14px;box-shadow:0 10px 24px rgba(25,31,40,.08)}
 .letter.cream{background:#f6f0e4;color:#5c4a32}
 .letter.sky{background:#e7f1fb;color:#1e3a5f}
 .letter.rose{background:#fde8ea;color:#6b2b36}
 .letter.mint{background:#e5f6ee;color:#1d4a38}
 .letter.ink{background:#2a2622;color:#f3ead8}
-.letter q{display:block;font-family:"Nanum Pen Script","휴먼편지체",cursive;font-size:28px;line-height:1.45;margin:8px 0 0;quotes:none}
+.letter q{display:block;font-family:"Noto Serif KR","Nanum Myeongjo",Batang,serif;font-size:17px;line-height:1.85;margin:8px 0 0;quotes:none}
 .letter .sub{color:inherit;opacity:.7}
 .letter .from{margin-top:16px;font-size:13px;opacity:.75}
-.letter .ln{font-family:"Nanum Pen Script","휴먼편지체",cursive;font-size:24px;line-height:1.4;margin-top:12px}
+.letter .ln,#lnote{font-family:"Nanum Pen Script","휴먼편지체",cursive;font-size:24px;line-height:1.45}
+.letter .ln{margin-top:12px;min-height:1.2em}
+.letter .stk.txt,.letter .stk.mark{color:inherit}
 .letter .seal{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:rgba(255,255,255,.35)}
 .letter.ink .seal{background:rgba(255,255,255,.12)}
 .papers{display:flex;gap:8px;margin:14px 0}
@@ -534,16 +536,40 @@ function commentSheet(id,a){if(!a)return;openAnnId=id;const has=reps(id).length;
 function refreshThread(){const t=$('#th');if(t)t.innerHTML=thHTML(openAnnId)}
 const PAPERS=[['cream','크림','#f6f0e4'],['sky','하늘','#e7f1fb'],['rose','장미','#fde8ea'],['mint','민트','#e5f6ee'],['ink','먹','#2a2622']];
 let letterDraft=null;
-function letterCard(m){const paper=PAPERS.some(p=>p[0]===m.paper)?m.paper:'cream',who=nm(m.from);return `<div class="letter ${paper}" id="preview"><span class="seal">${esc((who||'편')[0])}</span><div class="sub">${esc(m.title||'')}</div><q>${esc(m.text||'')}</q>${m.note?`<div class="ln" id="pnote">${esc(m.note)}</div>`:'<div class="ln" id="pnote"></div>'}<div class="from">${esc(who)} · ${ago(m.t||Date.now())}</div></div>`}
-function startLetter(si){const b=bk(reading);letterDraft={text:String(si.text||'').replace(/\s+/g,' ').trim().slice(0,500),book:reading,title:(b&&b.t)||'',paper:'cream'};if(!letterDraft.text)return toast('나눌 문장이 없어요');letterSheet()}
-function letterSheet(){const d=letterDraft;if(!d)return;const pals=myPals(),picks=PAPERS.map(([id,name,bg])=>`<button type="button" class="paperpick${d.paper===id?' on':''}" data-paper="${id}" style="background:${bg}" aria-label="${name}"></button>`).join('');
+function letterBits(m,edit){const emos=new Set(['❤️','😂','🥹','⭐','🔥','📌','🌷','👏','💭','🎀']),marks=new Set(['arrow','bang','ask','boog','tear']);
+ const num=(v,a,b,d)=>{const n=+v;return Number.isFinite(n)?Math.max(a,Math.min(b,n)):d};
+ return (Array.isArray(m&&m.bits)?m.bits:[]).slice(0,8).map((s,i)=>{if(!s||typeof s!=='object')return null;
+  const o={id:String(s.id||'b'+i).replace(/[^\w-]/g,'').slice(0,24)||('b'+i),x:num(s.x,0,92,18),y:num(s.y,0,88,46),size:num(s.size,12,160,28),rot:num(s.rot,-360,360,0),z:num(s.z,0,1e15,1),uid:edit?myid:''};
+  if(s.kind==='note'){o.kind='note';o.text=String(s.text||'글을 적어보세요').slice(0,80);return o}
+  if(s.kind==='emo'&&emos.has(s.emoji)){o.kind='emo';o.emoji=s.emoji;return o}
+  if(s.kind==='mark'&&marks.has(s.mark)){o.kind='mark';o.mark=s.mark;return o}
+  if(s.kind==='photo'){const src=photoSrc(s.src);if(!src)return null;o.kind='photo';o.src=src;o.size=num(s.size,64,160,96);return o}
+  return null}).filter(Boolean)}
+function letterCard(m,edit){const paper=PAPERS.some(p=>p[0]===m.paper)?m.paper:'cream',who=nm(m.from),bits=letterBits(m,!!edit).map(stkH).join('');
+ return `<div class="letter ${paper}" id="preview"><span class="seal">${esc((who||'편')[0])}</span><div class="sub">${esc(m.title||'')}</div><q>${esc(m.text||'')}</q>${m.note?`<div class="ln" id="pnote">${esc(m.note)}</div>`:'<div class="ln" id="pnote"></div>'}<div class="from">${esc(who)} · ${ago(m.t||Date.now())}</div>${bits}</div>`}
+function startLetter(si){const b=bk(reading);letterDraft={text:String(si.text||'').replace(/\s+/g,' ').trim().slice(0,500),book:reading,title:(b&&b.t)||'',paper:'cream',note:'',bits:[]};if(!letterDraft.text)return toast('나눌 문장이 없어요');letterSheet()}
+function mountLetterBit(s){const card=$('#preview');if(!card)return;card.insertAdjacentHTML('beforeend',stkH(s));const el=[...card.querySelectorAll('.stk')].find(n=>n.dataset.id===s.id);if(el)dragInit(el)}
+function addLetterBit(s){const d=letterDraft;if(!d)return;d.bits=d.bits||[];if(d.bits.length>=8)return toast('편지에 붙일 수 있는 건 8개까지예요');d.bits.push(s);mountLetterBit(s)}
+function addLetterNote(){addLetterBit({id:uid(),kind:'note',text:'글을 적어보세요',x:16,y:58,size:22,rot:0,z:Date.now(),uid:myid})}
+function addLetterEmo(e){addLetterBit({id:uid(),kind:'emo',emoji:e,x:62,y:18,size:40,rot:0,z:Date.now(),uid:myid})}
+function addLetterMark(k){addLetterBit({id:uid(),kind:'mark',mark:k,x:58,y:28,size:48,rot:0,z:Date.now(),uid:myid});toast('스티커를 붙였어요')}
+async function addLetterPhoto(input){const file=input.files&&input.files[0];input.value='';if(!file||!letterDraft)return;if(!/^image\//.test(file.type))return toast('사진만 올릴 수 있어요');let src;try{src=await shrinkPhoto(file)}catch(e){return toast('사진을 열지 못했어요')}if(!photoSrc(src))return toast('사진이 너무 커요. 더 작은 사진을 골라 주세요');addLetterBit({id:uid(),kind:'photo',src,x:24,y:36,size:96,rot:0,z:Date.now(),uid:myid})}
+function letterPicks(){const box=$('#lpicks');if(!box)return;if(box.childElementCount){box.innerHTML='';box.className='';return}
+ const emos=['❤️','😂','🥹','⭐','🔥','📌','🌷','👏','💭','🎀'].map(e=>`<button type="button" onclick="addLetterEmo('${e}')">${e}</button>`).join('');
+ const marks=[['arrow','화살표'],['bang','느낌표'],['ask','물음표'],['boog','코딱지'],['tear','눈물자국']].map(([k,l])=>`<button type="button" onclick="addLetterMark('${k}')" aria-label="${l}">${ico(k)}</button>`).join('');
+ box.className='emos';box.innerHTML=emos+marks+'<button type="button" class="btn ghost" style="grid-column:1/-1;margin-top:8px" onclick="document.getElementById(\'lphoto\').click()">내 사진 올리기</button>'}
+function letterSheet(){const d=letterDraft;if(!d)return;d.bits=d.bits||[];const pals=myPals(),picks=PAPERS.map(([id,name,bg])=>`<button type="button" class="paperpick${d.paper===id?' on':''}" data-paper="${id}" style="background:${bg}" aria-label="${name}"></button>`).join('');
  const friends=pals.length?pals.map(m=>`<label class="pick">${av(m.id)}<div class="grow"><div class="name">${esc(nm(m.id))}</div></div><input type="radio" name="pal" value="${esc(m.id)}"></label>`).join(''):'<div class="empty">아직 친구가 없어요.<br>마이에서 친구를 먼저 추가해 주세요.</div>';
- sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">편지로 보내기</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div>${letterCard({...d,from:myid,t:Date.now()})}<div class="papers">${picks}</div><textarea id="lnote" rows="2" maxlength="180" placeholder="편지지에 적을 한마디"></textarea>${friends}${pals.length?'<button class="btn" style="margin-top:12px" onclick="sendLetter()">보내기</button>':''}`);
+ sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">편지로 보내기</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div>${letterCard({...d,from:myid,t:Date.now()},true)}<div class="papers">${picks}</div><textarea id="lnote" rows="2" maxlength="180" placeholder="편지지에 적을 한마디">${esc(d.note||'')}</textarea><div class="row" style="gap:8px"><button class="btn ghost" style="margin:0" onclick="addLetterNote()">텍스트</button><button class="btn ghost" style="margin:0" onclick="letterPicks()">스티커</button></div><div id="lpicks"></div><input id="lphoto" type="file" accept="image/*" hidden onchange="addLetterPhoto(this)">${friends}${pals.length?'<button class="btn" style="margin-top:12px" onclick="sendLetter()">보내기</button>':''}`);
+ document.querySelectorAll('#preview .stk').forEach(dragInit);
  document.querySelectorAll('.paperpick').forEach(btn=>{btn.onclick=()=>{document.querySelectorAll('.paperpick').forEach(n=>n.classList.remove('on'));btn.classList.add('on');d.paper=btn.dataset.paper;const card=$('#preview');if(card)card.className='letter '+d.paper}});
  const note=$('#lnote');if(note)note.oninput=()=>{d.note=note.value;const el=$('#pnote');if(el)el.textContent=note.value}}
 async function sendLetter(){const d=letterDraft;if(!d)return;const to=(document.querySelector('input[name="pal"]:checked')||{}).value;if(!to)return toast('받을 친구를 골라 주세요');
  const note=String(($('#lnote')&&$('#lnote').value)||d.note||'').trim().slice(0,180),paper=PAPERS.some(p=>p[0]===d.paper)?d.paper:'cream';
- await wr('mail/'+uid(),{from:myid,to,text:d.text,note,book:d.book||'',title:d.title||'',paper,t:Date.now(),seen:0});letterDraft=null;closeSheet();toast('편지를 보냈어요')}
+ const bits=letterBits(d,false).map(s=>{const o={kind:s.kind,x:s.x,y:s.y,size:s.size,rot:s.rot,z:s.z};if(s.kind==='note')o.text=s.text;else if(s.kind==='emo')o.emoji=s.emoji;else if(s.kind==='mark')o.mark=s.mark;else if(s.kind==='photo')o.src=s.src;return o});
+ const data={from:myid,to,text:d.text,note,book:d.book||'',title:d.title||'',paper,bits,t:Date.now(),seen:0};
+ if(JSON.stringify(data).length>80000)return toast('장식이 너무 커요. 사진을 빼 주세요');
+ await wr('mail/'+uid(),data);letterDraft=null;closeSheet();toast('편지를 보냈어요')}
 async function openLetter(id){const m=MAIL.find(x=>x.id===id);if(!m||(m.to!==myid&&m.from!==myid))return;
  if(m.to===myid&&!m.seen){m.seen=Date.now();quiet=Date.now()+800;wr('mail/'+id,{...m,id:undefined,seen:m.seen})}
  sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">편지</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div>${letterCard(m)}`)}
@@ -559,11 +585,11 @@ async function addPhoto(input){const file=input.files&&input.files[0];input.valu
 async function addSt(e){reveal('emo');closeSheet();await wr('stk/'+uid(),{page,kind:'emo',emoji:e,x:60,y:20,size:40,rot:0,z:Date.now(),uid:myid})}
 async function addMark(k){reveal('emo');closeSheet();await wr('stk/'+uid(),{page,kind:'mark',mark:k,x:58,y:26,size:48,rot:0,z:Date.now(),uid:myid});toast('스티커를 붙였어요')}
 async function noteTx(id,node){const raw=node&&node.textContent!=null?node.textContent:String(node);if(node&&node.contentEditable==='true')node.contentEditable='false';
- const text=(raw||'').trim()||'글을 적어보세요';const s=STK.find(x=>x.id===id);if(s&&s.text!==text)await wr('stk/'+id,{...s,id:undefined,text})}
-const delS=id=>del('stk/'+id);
-function raiseStk(s,el){s.z=Date.now();el.style.zIndex=s.z;if(el.parentElement)el.parentElement.appendChild(el);return wr('stk/'+s.id,{...s,id:undefined,z:s.z})}
-function dragInit(el){const s=STK.find(x=>x.id===el.dataset.id);if(!s)return;if(s.uid!==myid){el.addEventListener('pointerdown',e=>{if(e.target.closest('.x'))return;raiseStk(s,el)});return}
- const save=()=>{const box=stkBox(s),data={...s,id:undefined,x:parseFloat(el.style.left),y:parseFloat(el.style.top),size:s.size||box.d,rot:s.rot||0,z:s.z||0};return wr('stk/'+s.id,data)};
+ const text=(raw||'').trim()||'글을 적어보세요';const bit=letterDraft&&(letterDraft.bits||[]).find(b=>b.id===id);if(bit){bit.text=text;return}const s=STK.find(x=>x.id===id);if(s&&s.text!==text)await wr('stk/'+id,{...s,id:undefined,text})}
+const delS=id=>{const bits=letterDraft&&letterDraft.bits;if(bits){const i=bits.findIndex(b=>b.id===id);if(i>=0){bits.splice(i,1);const el=[...document.querySelectorAll('#preview .stk')].find(n=>n.dataset.id===id);if(el)el.remove();return}}return del('stk/'+id)};
+function raiseStk(s,el){s.z=Date.now();el.style.zIndex=s.z;if(el.parentElement)el.parentElement.appendChild(el);if(letterDraft&&(letterDraft.bits||[]).some(b=>b.id===s.id))return;return wr('stk/'+s.id,{...s,id:undefined,z:s.z})}
+function dragInit(el){const s=STK.find(x=>x.id===el.dataset.id)||(letterDraft&&(letterDraft.bits||[]).find(b=>b.id===el.dataset.id));if(!s)return;if(s.uid!==myid){el.addEventListener('pointerdown',e=>{if(e.target.closest('.x'))return;raiseStk(s,el)});return}
+ const save=()=>{s.x=parseFloat(el.style.left);s.y=parseFloat(el.style.top);if(letterDraft&&(letterDraft.bits||[]).some(b=>b.id===s.id))return;const box=stkBox(s),data={...s,id:undefined,x:s.x,y:s.y,size:s.size||box.d,rot:s.rot||0,z:s.z||0};return wr('stk/'+s.id,data)};
  el.addEventListener('pointerdown',e=>{if(e.target.closest('.x'))return;raiseStk(s,el);
   const h=e.target.closest('.hdl'),body=el.querySelector('.body');
   if(body&&body.isContentEditable&&!h)return;
@@ -572,7 +598,7 @@ function dragInit(el){const s=STK.find(x=>x.id===el.dataset.id);if(!s)return;if(
    const mv=ev=>{quiet=Date.now()+4000;if(rotH){s.rot=Math.round(Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI+90);el.style.transform=`rotate(${s.rot}deg)`}else{s.size=Math.max(lo,Math.min(hi,Math.round(startSize*Math.hypot(ev.clientX-cx,ev.clientY-cy)/startDist)));el.style.fontSize=s.size+'px'}};
    const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);quiet=Date.now()+500;save()};
    el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);return}
-  const pr=$('#pg').getBoundingClientRect(),er=el.getBoundingClientRect(),dx=e.clientX-er.left,dy=e.clientY-er.top,x0=e.clientX,y0=e.clientY;let moved=false;
+  const host=el.closest('#preview')||$('#pg');if(!host)return;const pr=host.getBoundingClientRect(),er=el.getBoundingClientRect(),dx=e.clientX-er.left,dy=e.clientY-er.top,x0=e.clientX,y0=e.clientY;let moved=false;
   const mv=ev=>{if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>5)moved=true;if(!moved)return;quiet=Date.now()+4000;el.style.left=Math.max(0,Math.min(85,(ev.clientX-dx-pr.left)/pr.width*100))+'%';el.style.top=Math.max(0,Math.min(88,(ev.clientY-dy-pr.top)/pr.height*100))+'%'};
   const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);quiet=Date.now()+500;if(moved){save();return}
    document.querySelectorAll('.stk.act').forEach(n=>{if(n!==el)n.classList.remove('act')});
