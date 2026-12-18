@@ -46,6 +46,8 @@ h2{font-size:18px;margin:28px 0 12px;font-weight:700}
 .sk .ln.s{width:46%;height:12px;margin:0}
 .page .skline{height:16px;margin:0 0 18px}
 .page .skline.s{width:68%}
+.pager{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:14px;font-weight:600}
+.pager input{width:58px;flex:none;padding:8px 0;text-align:center;border-radius:10px;font-variant-numeric:tabular-nums}
 @keyframes shine{0%{background-position:100% 0}100%{background-position:0 0}}
 .cover.lg{width:84px;height:116px;font-size:14px;padding:10px;border-radius:10px}
 .covers{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 12px}
@@ -206,7 +208,7 @@ const del=async p=>{try{await db.doc(p).delete()}catch(e){}};
 async function names(){const ids=[...new Set([...M.map(m=>m.id),...ANN.map(a=>a.uid),...REP.map(r=>r.uid)])].filter(i=>i&&!U[i]);if(!ids.length)return;try{const ps=await user.profiles(ids);ids.forEach(i=>U[i]=(ps[i]&&ps[i].name)||'친구')}catch(e){}}
 const dat=s=>s.docs.map(d=>({id:d.id,...d.data()}));
 function upd(){clearTimeout(timer);timer=setTimeout(async()=>{if(Date.now()<quiet){upd();return}await names();if(myid&&!me().code)ensureMe();
- const a=document.activeElement;if(view==='read'&&((a&&a.isContentEditable)||(getSelection()&&!getSelection().isCollapsed)))return;
+ const a=document.activeElement;if(view==='read'&&((a&&(a.isContentEditable||a.id==='pgo'))||(getSelection()&&!getSelection().isCollapsed)))return;
  render();if(openAnnId)refreshThread()},150)}
 const API='https://br-late-dew-bi8aikyy-bookapi.compute.c-5.ap-southeast-1.aws.neon.tech/';
 const FIND='https://br-late-dew-bi8aikyy-bookfind.compute.c-5.ap-southeast-1.aws.neon.tech/';
@@ -435,12 +437,13 @@ function renderReader(){
  const i=Math.max(0,Math.min(pages.length-1,page-1));page=i+1;
  app.innerHTML=`<div class="top"><div class="side"><button onclick="leave()" aria-label="뒤로">←</button></div><div class="t">${esc(b.t)}</div><div class="side r"><button class="${marksOpen()?'':'on'}" onclick="showSheet()" aria-label="표시">${ico('eye')}</button><button onclick="leave()" aria-label="홈">${ico('home')}</button></div></div>
  <div class="scroll" style="padding:0 0 8px"><div class="page" id="pg"><div class="pno">PAGE ${String(page).padStart(3,'0')}</div>${pages[i].map((_,k)=>`<p data-p="${k}">${paraHTML(page,k)}</p>`).join('')}${STK.filter(s=>s.page===page&&visStk(s)).map(stkH).join('')}</div>
- <div class="row" style="justify-content:space-between;padding:6px 20px"><button class="chip" ${i?'':'disabled style="opacity:.3"'} onclick="go(${i-1})">이전</button><span class="sub">${i+1} / ${pages.length}</span><button class="chip" ${i<pages.length-1?'':'disabled style="opacity:.3"'} onclick="go(${i+1})">다음</button></div></div>
+ <div class="row" style="justify-content:space-between;padding:6px 20px"><button class="chip" ${i?'':'disabled style="opacity:.3"'} onclick="go(${i-1})">이전</button><label class="pager"><input id="pgo" inputmode="numeric" enterkeyhint="go" maxlength="4" aria-label="페이지 번호" value="${i+1}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" onblur="jumpPage(this)"><span>/ ${pages.length}</span></label><button class="chip" ${i<pages.length-1?'':'disabled style="opacity:.3"'} onclick="go(${i+1})">다음</button></div></div>
  <div class="rbar"><button onclick="addNote()">${ico('type')} 텍스트</button><button onclick="stickerSheet()">${ico('star')} 스티커</button><button class="p" onclick="toast('문장을 드래그해서 선택해보세요')">${ico('chat')} 코멘트</button></div>`;
  putScroll(hold);
  document.querySelectorAll('.stk').forEach(dragInit);
  $('#pg').addEventListener('pointerdown',e=>{if(!e.target.closest('.stk'))document.querySelectorAll('.stk.act').forEach(n=>n.classList.remove('act'))});
  if(flash){const f=document.querySelector('.flash');if(f)f.scrollIntoView({block:'center'});const id=flash;flash=null;setTimeout(()=>openAnn2(id),500)}}
+function jumpPage(el){const pages=bookText()||[],n=parseInt(String(el&&el.value||'').replace(/\D/g,''),10);if(!pages.length)return;if(!n||n<1||n>pages.length){if(el)el.value=page;toast('1부터 '+pages.length+'쪽 사이예요');return}if(n!==page)go(n-1)}
 async function go(i){const pages=bookText()||[];if(!pages[i])return;page=i+1;const m=me();await wr('members/'+myid,{...m,id:undefined,pos:{...(m.pos||{}),[reading]:page},st:m.st||0,t:Date.now(),code:m.code});renderReader()}
 function leave(){view=null;render()}
 let selInfo=null;
