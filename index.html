@@ -217,7 +217,7 @@ let CAT={};try{CAT=JSON.parse(localStorage.getItem('book-cat')||'{}')||{}}catch(
 function keepBook(b){if(!b||!b.id)return;if(b.img&&!/^https?:\/\//i.test(b.img))delete b.img;const prev=CAT[b.id]||{},next={...prev,...b};if(!next.img&&prev.img)next.img=prev.img;if(!next.y&&prev.y)next.y=prev.y;if(!next.n&&prev.n)next.n=prev.n;if(!next.pn&&prev.pn)next.pn=prev.pn;if((!next.g||next.g==='고전')&&prev.g&&prev.g!=='고전')next.g=prev.g;if((!next.d||next.d===ETHER_BLURB)&&prev.d&&prev.d!==ETHER_BLURB)next.d=prev.d;if(!next.slug&&prev.slug)next.slug=prev.slug;CAT[b.id]=next;try{localStorage.setItem('book-cat',JSON.stringify(CAT))}catch(e){}}
 async function publishCat(id){const b=bk(id);if(!b)return;await wr('cat/'+id,{t:b.t,a:b.a||'',y:b.y||'',g:b.g||'',n:b.n||'',d:b.d||'',c:b.c||'#3182f6',img:b.img||'',isbn:b.isbn||'',slug:b.slug||''})}
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-let db,user,myid,M=[],ANN=[],REP=[],STK=[],BKS=[],PALS=[],SHARES=[],MINE=[],MAIL=[],seenT=0,U={},tab='home',view=null,page=1,reading='',flash=null,openAnnId=null,timer,ensuring,landed=null,quiet=0,SHOW={c:true,h:true,u:true,txt:true,emo:true,mine:false};
+let db,user,myid,M=[],ANN=[],REP=[],STK=[],BKS=[],PALS=[],SHARES=[],CREW=[],MINE=[],MAIL=[],seenT=0,U={},tab='home',view=null,page=1,reading='',flash=null,openAnnId=null,timer,ensuring,landed=null,quiet=0,SHOW={c:true,h:true,u:true,txt:true,emo:true,mine:false};
 try{const saved=JSON.parse(localStorage.getItem('book-show')||'null');if(saved)SHOW={...SHOW,...saved}}catch(e){}
 const S={tab:'home'};
 const nm=id=>id===myid?'나':(U[id]||'친구'),col=id=>COL[[...String(id)].reduce((a,c)=>a+c.charCodeAt(0),0)%COL.length];
@@ -271,6 +271,7 @@ function boot(){
  db.collection('books').onSnapshot(s=>{BKS=dat(s);upd()});
  db.collection('pals').onSnapshot(s=>{PALS=dat(s);upd()});
  db.collection('shares').onSnapshot(s=>{SHARES=dat(s);upd()});
+ db.collection('crew').onSnapshot(s=>{CREW=dat(s);upd()});
  db.collection('mine').onSnapshot(s=>{MINE=dat(s);upd()});
  db.collection('mail').onSnapshot(s=>{MAIL=dat(s);upd()});
  db.collection('cat').onSnapshot(s=>{dat(s).forEach(b=>{if(b&&b.id)CAT[b.id]={...CAT[b.id],...b}});try{localStorage.setItem('book-cat',JSON.stringify(CAT))}catch(e){};upd()});
@@ -314,7 +315,7 @@ async function init(){
 const me=()=>M.find(m=>m.id===myid)||{pos:{},st:0};
 function bookSt(m,id){const map=m&&m.sts;if(map&&typeof map==='object')return map[id]!=null?map[id]||0:0;return (m&&m.st)||0}
 function personSt(m){const map=m&&m.sts;if(!map||typeof map!=='object')return (m&&m.st)||0;const v=Object.values(map);if(!v.length)return (m&&m.st)||0;if(v.some(x=>x===0))return 0;if(v.some(x=>x===1))return 1;return 2}
-const freshComments=()=>REP.filter(r=>{if(r.uid===myid||!(r.t>seenT))return false;const a=ANN.find(x=>x.id===r.ann);return !!(a&&isEther(a.book)&&hasBook(myid,a.book))}).sort((a,b)=>b.t-a.t);
+const freshComments=()=>REP.filter(r=>{if(r.uid===myid||!(r.t>seenT))return false;const a=ANN.find(x=>x.id===r.ann);return !!(a&&isEther(a.book)&&sharedWith(r.uid,a.book))}).sort((a,b)=>b.t-a.t);
 const unreadMail=()=>MAIL.filter(m=>m.to===myid&&!m.seen).sort((a,b)=>b.t-a.t);
 const notif=()=>[...freshComments(),...unreadMail()];
 const markSeen=()=>wr('data/users/'+myid+'/seen',{t:Date.now()});
@@ -331,7 +332,13 @@ function hasBook(uid,bookId){const mine=MINE.find(x=>x.id===uid);if(mine&&(mine.
 function isEther(id){return ETHER.some(b=>b.id===id)}
 function myBookIds(){return ((MINE.find(x=>x.id===myid)||{}).books||[]).filter(id=>isEther(id)&&hasBook(myid,id)&&bk(id))}
 function myPals(){const ids=new Set(((PALS.find(p=>p.id===myid)||{}).ids)||[]);return M.filter(m=>m.id!==myid&&ids.has(m.id))}
-function readers(bookId){const ids=new Set([myid,...myPals().map(p=>p.id)]);return M.filter(m=>ids.has(m.id)&&(m.id===myid||hasBook(m.id,bookId)))}
+function groupsOf(bookId){const c=CREW.find(x=>x.id===bookId);return c&&Array.isArray(c.groups)?c.groups:[]}
+function myGroup(bookId){return groupsOf(bookId).find(g=>g.includes(myid))||null}
+function withGroup(uid,bookId){const g=myGroup(bookId);return !!(g&&g.includes(uid))}
+async function saveGroups(bookId,groups){const cur=CREW.find(x=>x.id===bookId);if(cur)cur.groups=groups;else CREW.push({id:bookId,groups});await wr('crew/'+bookId,{groups})}
+async function joinGroup(bookId,ids){const want=[...new Set(ids.filter(Boolean))];if(!want.length)return;const groups=groupsOf(bookId).map(g=>g.slice());let g=groups.find(x=>want.some(id=>x.includes(id)));if(!g){g=[];groups.push(g)}want.forEach(id=>{if(!g.includes(id))g.push(id)});for(let i=groups.length-1;i>=0;i--){if(groups[i]===g)continue;if(groups[i].some(id=>g.includes(id))){groups[i].forEach(id=>{if(!g.includes(id))g.push(id)});groups.splice(i,1)}}await saveGroups(bookId,groups.filter(x=>x.length))}
+async function leaveGroup(bookId){await saveGroups(bookId,groupsOf(bookId).map(g=>g.filter(id=>id!==myid)).filter(g=>g.length))}
+function readers(bookId){const g=myGroup(bookId),ids=new Set(g||[myid]);return M.filter(m=>ids.has(m.id)&&(m.id===myid||hasBook(m.id,bookId)))}
 function copyText(t){navigator.clipboard.writeText(t).then(()=>toast('복사했어요')).catch(()=>toast(t))}
 function keepInputs(){return ['#q','#fcode','#bcode'].map(sel=>{const el=$(sel);return el?{sel,v:el.value,focused:document.activeElement===el,caret:el.selectionStart}:null}).filter(Boolean)}
 function restoreInputs(saved){saved.forEach(k=>{const el=$(k.sel);if(!el)return;el.value=k.v;if(k.sel==='#q')filt();if(k.focused){el.focus();try{el.setSelectionRange(k.caret,k.caret)}catch(e){}}})}
@@ -349,7 +356,7 @@ function render(){
  app.innerHTML=h;restoreInputs(saved);putScroll(hold);landed=null}
 function bookOfAnn(a){return (a&&a.book)||''}
 function latestBook(){const ids=myBookIds();if(!ids.length)return null;const last=me().last;if(last&&ids.includes(last))return last;const pos=me().pos||{};const seen=ids.filter(id=>pos[id]);if(seen.length)return seen[0];return ids[0]}
-function bookComments(bookId){const ids=new Set(ANN.filter(a=>bookOfAnn(a)===bookId).map(a=>a.id));return REP.filter(r=>ids.has(r.ann)).sort((a,b)=>b.t-a.t)}
+function bookComments(bookId){const ids=new Set(ANN.filter(a=>bookOfAnn(a)===bookId&&sharedWith(a.uid,bookId)).map(a=>a.id));return REP.filter(r=>ids.has(r.ann)&&sharedWith(r.uid,bookId)).sort((a,b)=>b.t-a.t)}
 function commentRow(r){return `<button class="li" onclick="openAnn('${r.ann}')"><div class="grow"><div style="line-height:1.5">"${esc(r.m)}"</div><div class="sub" style="margin-top:4px">${esc(nm(r.uid))} · ${ago(r.t)}</div></div></button>`}
 function remember(id){const m=M.find(x=>x.id===myid);if(!m)return;m.last=id;m.lastT=Date.now();wr('members/'+myid,{...m,id:undefined,last:id,lastT:m.lastT})}
 function readCard(id,menu){const b=bk(id);if(!b)return '';const rs=readers(id);let h=`<div class="card"><div class="row"${menu?' style="align-items:flex-start"':''}>${cover(b)}<div class="grow">${menu?`<div class="row ttlrow"><div class="ttl" style="font-size:18px">${esc(b.t)}</div><button class="iconbtn" aria-label="더보기" onclick="readMenu('${b.id}')">${ico('more')}</button></div>`:`<div style="font-weight:700;font-size:18px">${esc(b.t)}</div>`}<div class="sub">${rs.length>1?rs.length+'명이 함께 읽는 중':'혼자 읽는 중'}</div></div></div>`;
@@ -366,7 +373,7 @@ function home(){
  h+=readCard(id);
  h+=`<h2>코멘트</h2><div class="card" style="padding:4px 16px">${cs.length?cs.map(commentRow).join(''):'<div class="empty">아직 코멘트가 없어요</div>'}</div>`;
  return h}
-function commentList(){const cs=REP.filter(r=>{const a=ANN.find(x=>x.id===r.ann);return a&&isEther(a.book)&&hasBook(myid,a.book)}).sort((a,b)=>b.t-a.t).slice(0,8);
+function commentList(){const cs=REP.filter(r=>{const a=ANN.find(x=>x.id===r.ann);return a&&isEther(a.book)&&sharedWith(r.uid,a.book)}).sort((a,b)=>b.t-a.t).slice(0,8);
  const items=[...cs.map(r=>({t:r.t,html:`<button class="li" onclick="closeSheet();openAnn('${r.ann}')"><div class="grow"><div style="line-height:1.5">"${esc(r.m)}"</div><div class="sub" style="margin-top:4px">${esc(nm(r.uid))} · ${ago(r.t)}${r.uid!==myid&&r.t>seenT?' · <b style="color:var(--blue)">새 댓글</b>':''}</div></div></button>`})),...MAIL.filter(m=>m.to===myid).sort((a,b)=>b.t-a.t).slice(0,8).map(m=>({t:m.t,html:`<button class="li" onclick="openLetter('${m.id}')"><div class="grow"><div style="line-height:1.5">"${esc((m.text||'').slice(0,80))}"</div><div class="sub" style="margin-top:4px">${esc(nm(m.from))}의 편지 · ${ago(m.t)}${m.seen?'':' · <b style="color:var(--blue)">새 편지</b>'}</div></div></button>`}))].sort((a,b)=>b.t-a.t).slice(0,12);
  if(cs.some(r=>r.uid!==myid&&r.t>seenT))markSeen();
  sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">최근 이슈</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="card" style="padding:4px 16px;margin-top:12px">${items.map(x=>x.html).join('')||'<div class="empty">아직 소식이 없어요</div>'}</div>`)}
@@ -408,15 +415,15 @@ async function share(id){await ensureMe();await publishCat(id);const existed=BKS
  for(const uid of who)await grant(uid,id);
  shareSheet(id,code)}
 function shareSheet(id,code){const b=bk(id);if(!b)return;const pals=myPals();
- const rows=pals.map(m=>{const has=hasBook(m.id,id);return `<label class="pick">${av(m.id)}<div class="grow"><div class="name">${esc(nm(m.id))}</div><div class="sub">${esc(m.code||'')}</div></div>${has?'<span class="chip">읽는 중</span>':''}<input type="checkbox" value="${esc(m.id)}"${has?' checked disabled':''}></label>`}).join('');
+ const rows=pals.map(m=>{const has=hasBook(m.id,id),together=withGroup(m.id,id);return `<label class="pick">${av(m.id)}<div class="grow"><div class="name">${esc(nm(m.id))}</div><div class="sub">${esc(m.code||'')}</div></div>${together?'<span class="chip">같이 읽는 중</span>':has?'<span class="chip">보유중</span>':''}<input type="checkbox" value="${esc(m.id)}"${together?' checked disabled':''}></label>`}).join('');
  const list=pals.length?`<div id="picks" class="card" style="padding:2px 16px;margin:8px 0 12px" onchange="pickCount()">${rows}</div><button class="btn" id="send" onclick="sendBook('${id}')">선택한 친구에게 보내기</button>`:'<div class="empty">아직 친구가 없어요.<br>코드를 알려주거나 마이 탭에서 추가해 주세요.</div>';
- sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">같이 읽기</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="sub" style="margin-top:8px">코드를 전하거나, 친구를 여러 명 골라 서재에 넣어 주세요.</div><div class="code">${esc(code)}</div><button class="btn ghost" onclick="copyText('${code}')">코드 복사하기</button><div class="row" style="margin-top:16px"><div class="grow" style="font-weight:700">친구에게 보내기</div>${pals.some(m=>!hasBook(m.id,id))?'<button class="chip" onclick="pickAll()">모두 선택</button>':''}</div>${list}`)}
+ sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">같이 읽기</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="sub" style="margin-top:8px">코드를 전하거나, 친구를 여러 명 골라 서재에 넣어 주세요. 이미 가진 친구도 같이 읽기에 넣을 수 있어요.</div><div class="code">${esc(code)}</div><button class="btn ghost" onclick="copyText('${code}')">코드 복사하기</button><div class="row" style="margin-top:16px"><div class="grow" style="font-weight:700">친구에게 보내기</div>${pals.some(m=>!withGroup(m.id,id))?'<button class="chip" onclick="pickAll()">모두 선택</button>':''}</div>${list}`)}
 function pickAll(){document.querySelectorAll('#picks input:not(:disabled)').forEach(b=>b.checked=true);pickCount()}
 function pickCount(){const n=document.querySelectorAll('#picks input:checked:not(:disabled)').length,b=$('#send');if(b)b.textContent=n?n+'명에게 보내기':'선택한 친구에게 보내기'}
 async function sendBook(id){const ids=[...document.querySelectorAll('#picks input:checked:not(:disabled)')].map(el=>el.value);if(!ids.length)return toast('보낼 친구를 선택해주세요');
- for(const uid of ids)await grant(uid,id);closeSheet();toast(ids.length+'명에게 보냈어요')}
+ await joinGroup(id,[myid,...ids]);for(const uid of ids)await grant(uid,id);closeSheet();toast(ids.length+'명에게 보냈어요')}
 async function joinBook(){const code=(($('#bcode')&&$('#bcode').value)||'').trim().toUpperCase();if(!code)return toast('공유 코드를 입력해주세요');const s=SHARES.find(x=>x.id===code);if(!s)return toast('없는 공유 코드예요');if(!isEther(s.book))return toast('이 책은 더 이상 받을 수 없어요');
- await grant(myid,s.book);if(!BKS.some(b=>b.id===s.book))await wr('books/'+s.book,{by:s.by||myid,t:s.t||Date.now()});closeSheet();toast(eul((bk(s.book)||{}).t||'책')+' 서재에 담았어요');tab='home';render()}
+ await grant(myid,s.book);await joinGroup(s.book,[myid,s.by]);if(!BKS.some(b=>b.id===s.book))await wr('books/'+s.book,{by:s.by||myid,t:s.t||Date.now()});closeSheet();toast(eul((bk(s.book)||{}).t||'책')+' 서재에 담았어요');tab='home';render()}
 function mine(){const ids=myBookIds(),read=ids.filter(id=>bookSt(me(),id)<2&&readers(id).length<2),done=ids.filter(id=>bookSt(me(),id)===2);
  return '<h1>내 서재</h1><div class="card"><div style="font-weight:700;margin-bottom:8px">공유 코드로 책 받기</div><div class="row"><input id="bcode" maxlength="6" placeholder="책 공유 코드" style="text-transform:uppercase"><button class="btn" style="width:auto;padding:15px 18px" onclick="joinBook()">받기</button></div></div>'+statusBoard()+(read.length?'<h2>읽는 책</h2>'+read.map(id=>row({id})).join(''):'')+(done.length?'<h2>완독한 책</h2>'+`<div class="covers">${done.map(id=>{const b=bk(id);return b?`<div class="slot"><button onclick="openBook('${b.id}')" aria-label="${esc(b.t)}">${cover(b)}</button><button class="iconbtn" aria-label="더보기" onclick="doneMenu('${b.id}')">${ico('more')}</button></div>`:''}).join('')}</div>`:'')}
 function bookPages(b){const n=parseInt(String((b&&b.n)||'').replace(/\D/g,''),10);return n>0?n:0}
@@ -424,7 +431,7 @@ function eul(name){const t=String(name||'책').trim()||'책',c=t.charCodeAt(t.le
 function bookMenu(id){const b=bk(id);if(!b)return;sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">${esc(b.t)}</div><button class="iconbtn" onclick="closeSheet()" aria-label="닫기">✕</button></div><div class="card" style="padding:4px 16px;margin-top:12px"><button class="li" onclick="closeSheet();bookInfo('${id}')">정보보기</button><button class="li" onclick="closeSheet();share('${id}')">같이 읽기</button><button class="li" onclick="finishBook('${id}')">완독</button><button class="li" style="color:var(--red)" onclick="dropBook('${id}')">삭제</button></div>`)}
 function readMenu(id){const b=bk(id);if(!b)return;sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">${esc(b.t)}</div><button class="iconbtn" onclick="closeSheet()" aria-label="닫기">✕</button></div><div class="card" style="padding:4px 16px;margin-top:12px"><button class="li" onclick="closeSheet();bookInfo('${id}')">정보보기</button><button class="li" onclick="finishBook('${id}')">완독</button><button class="li" style="color:var(--red)" onclick="dropBook('${id}')">삭제</button></div>`)}
 function doneMenu(id){const b=bk(id);if(!b)return;sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">${esc(b.t)}</div><button class="iconbtn" onclick="closeSheet()" aria-label="닫기">✕</button></div><div class="card" style="padding:4px 16px;margin-top:12px"><button class="li" onclick="closeSheet();bookInfo('${id}')">정보보기</button><button class="li" onclick="reread('${id}')">다시 읽기</button><button class="li" style="color:var(--red)" onclick="dropBook('${id}')">삭제</button></div>`)}
-async function dropBook(id){const b=bk(id),data=putMine(myid,id,false);closeSheet();quiet=Date.now()+1200;render();toast(eul(b?b.t:'책')+' 서재에서 뺐어요');await wr('mine/'+myid,data)}
+async function dropBook(id){const b=bk(id),data=putMine(myid,id,false);closeSheet();quiet=Date.now()+1200;render();toast(eul(b?b.t:'책')+' 서재에서 뺐어요');await wr('mine/'+myid,data);await leaveGroup(id)}
 function row(b0){const b=bk(b0.id);if(!b)return '';const p=(me().pos||{})[b.id]||1,tot=b.pn||0,pct=tot?Math.min(100,p/tot*100):0,w=pct>0&&pct<1?1:Math.round(pct*10)/10,n=readers(b.id).length,who=n>1?n+'명이 같이 읽는 중':'혼자 읽는 중',prog=tot?`<div class="prog" aria-label="${p}쪽, 소개 ${tot}쪽"><div class="bar"><i style="width:${w}%"></i></div><span>${p} / ${tot}</span></div>`:`<div class="sub" style="margin-top:6px">${p}쪽</div>`;return `<div class="card${landed===b.id?' land':''}"><div class="row" style="align-items:flex-start"><button style="padding:0;display:block" onclick="openBook('${b.id}')">${cover(b)}</button><div class="grow"><div class="row ttlrow"><button class="ttl" onclick="openBook('${b.id}')">${b.t}</button><button class="iconbtn" aria-label="더보기" onclick="bookMenu('${b.id}')">${ico('more')}</button></div>${prog}<div class="sub" style="margin-top:6px${n>1?';color:var(--blue)':''}">${who}</div></div></div><button class="btn ghost" style="margin-top:12px" onclick="openBook('${b.id}')">읽기</button></div>`}
 function fr(){return friends()}
 function friends(){const code=(me().code)||'······',pals=myPals();
@@ -439,7 +446,7 @@ async function addFriend(){const code=(($('#fcode')&&$('#fcode').value)||'').tri
 /* reader */
 function bookText(){return BODY[reading]&&BODY[reading].pages||null}
 function fitPage(id){const n=(BODY[id]&&BODY[id].pages||[]).length||1;if(page<1||page>n)page=1}
-async function removeUnread(id){view=null;const data=putMine(myid,id,false);quiet=Date.now()+1200;render();toast('본문을 가져올 수 없어 서재에서 뺐어요');await wr('mine/'+myid,data)}
+async function removeUnread(id){view=null;const data=putMine(myid,id,false);quiet=Date.now()+1200;render();toast('본문을 가져올 수 없어 서재에서 뺐어요');await wr('mine/'+myid,data);await leaveGroup(id)}
 async function unzipEp(buf){const u8=new Uint8Array(buf),files={},dec=new TextDecoder('utf-8');let i=0;while(i+30<u8.length&&u8[i]===80&&u8[i+1]===75&&u8[i+2]===3&&u8[i+3]===4){const method=u8[i+8]|u8[i+9]<<8,compSize=u8[i+18]|u8[i+19]<<8|u8[i+20]<<16|u8[i+21]<<24,nameLen=u8[i+26]|u8[i+27]<<8,extra=u8[i+28]|u8[i+29]<<8,name=dec.decode(u8.subarray(i+30,i+30+nameLen)),start=i+30+nameLen+extra,comp=u8.subarray(start,start+compSize);let data=comp;if(method===8)data=new Uint8Array(await new Response(new Blob([comp]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());if(!name.endsWith('/'))files[name]=data;i=start+compSize}return files}
 function xhtmlBlocks(xml){const out=[];const re=/<(h[1-3]|p)\b[^>]*>([\s\S]*?)<\/\1>/gi;let m;while((m=re.exec(xml))){const t=m[2].replace(/<br\s*\/?>/gi,' ').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g,' ').trim();if(t.length>1)out.push(t)}return out}
 function chunkParas(paras){const pages=[];let cur=[],size=0;for(const p of paras){if(cur.length&&(cur.length>=3||size>420)){pages.push(cur);cur=[];size=0}cur.push(p);size+=p.length}if(cur.length)pages.push(cur);return pages}
@@ -452,7 +459,7 @@ async function loadBody(id){const b=bk(id);if(!b)return;if(BODY[id]){fitPage(id)
 function openBook(id){if(!hasBook(myid,id)){toast('공유 코드로 책을 먼저 받아주세요');return}remember(id);reading=id;view='read';page=(me().pos||{})[id]||1;render();loadBody(id)}
 function saveShow(){try{localStorage.setItem('book-show',JSON.stringify(SHOW))}catch(e){}}
 function marksOpen(){return SHOW.c&&SHOW.h&&SHOW.u&&SHOW.txt&&SHOW.emo&&!SHOW.mine}
-function sharedWith(uid,bookId){if(!uid||!bookId||!hasBook(myid,bookId))return false;if(uid===myid)return true;return myPals().some(p=>p.id===uid)&&hasBook(uid,bookId)}
+function sharedWith(uid,bookId){if(!uid||!bookId||!hasBook(myid,bookId))return false;if(uid===myid)return true;return withGroup(uid,bookId)}
 function visAnn(a){if(!a||a.book!==reading||!sharedWith(a.uid,reading))return false;if(SHOW.mine&&a.uid!==myid)return false;return SHOW[a.type]!==false}
 function visStk(s){if(!s||s.book!==reading||!sharedWith(s.uid,reading))return false;if(SHOW.mine&&s.uid!==myid)return false;return s.kind==='note'?!!SHOW.txt:!!SHOW.emo}
 function reveal(k){if(!SHOW[k]){SHOW[k]=true;saveShow()}}
@@ -460,7 +467,7 @@ function showAll(on){['c','h','u','txt','emo'].forEach(k=>SHOW[k]=!!on);SHOW.min
 function applyShow(e){const el=e.target;if(!el||!el.dataset||!el.dataset.k)return;SHOW[el.dataset.k]=el.checked;saveShow();if(view==='read')renderReader()}
 function showSheet(){const row=(k,label)=>`<label class="pick"><span class="grow name">${label}</span><input type="checkbox" data-k="${k}"${SHOW[k]?' checked':''}></label>`;
  sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">표시</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="sub" style="margin-top:8px">보고 싶은 것만 남겨 두세요.</div><div class="row" style="margin-top:14px"><button class="btn ghost" style="flex:1" onclick="showAll(true)">모두 보기</button><button class="btn ghost" style="flex:1" onclick="showAll(false)">모두 숨기기</button></div><div id="shows" class="card" style="padding:2px 16px;margin-top:12px" onchange="applyShow(event)">${row('c','코멘트')}${row('h','형광펜')}${row('u','밑줄')}${row('txt','텍스트')}${row('emo','스티커')}<label class="pick" style="margin-top:6px"><span class="grow name">내가 남긴 것만</span><input type="checkbox" data-k="mine"${SHOW.mine?' checked':''}></label></div>`)}
-function openAnn(id){const a=ANN.find(x=>x.id===id);if(!a||!bookOfAnn(a))return;reading=bookOfAnn(a);SHOW.c=true;if(a.uid!==myid)SHOW.mine=false;saveShow();view='read';page=a.page||1;flash=id;markSeen();render();loadBody(reading)}
+function openAnn(id){const a=ANN.find(x=>x.id===id);if(!a||!bookOfAnn(a)||!sharedWith(a.uid,a.book))return;reading=bookOfAnn(a);SHOW.c=true;if(a.uid!==myid)SHOW.mine=false;saveShow();view='read';page=a.page||1;flash=id;markSeen();render();loadBody(reading)}
 function paraHTML(pg,i){const pages=bookText(),t=pages&&pages[pg-1]?pages[pg-1][i]||'':'',as=ANN.filter(a=>a.page===pg&&a.p===i&&a.e>a.s&&visAnn(a));
  const cuts=new Set([0,t.length]);as.forEach(a=>{cuts.add(Math.max(0,Math.min(t.length,a.s)));cuts.add(Math.max(0,Math.min(t.length,a.e)))});
  const pts=[...cuts].sort((a,b)=>a-b);let o='';
