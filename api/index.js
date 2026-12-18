@@ -188,7 +188,7 @@ export default {
         const pair = parts(body.path);
         if (!pair) return json({ error: "bad path" }, 400);
         const [col, id] = pair;
-        const data = JSON.stringify(body.data ?? {}).slice(0, 8000);
+        const data = JSON.stringify(body.data ?? {}).slice(0, 90000);
         if (body.op === "set") {
           await pool.query(
             `update room set doc = jsonb_set(
