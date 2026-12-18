@@ -191,7 +191,7 @@ const ETHER=[['the-great-gatsby','위대한 개츠비','F. 스콧 피츠제럴�
 const BOOKS=[];
 let BODY={};
 const ST=['읽는 중','잠시 쉬는 중','완독'],STC=['','rest','done'],COL=['#3182f6','#f5a524','#0fa573','#8b5cf6','#f04452'];
-const $=s=>document.querySelector(s),app=$('#app'),bk=id=>BOOKS.find(b=>b.id===id)||CAT[id]||null;
+const $=s=>document.querySelector(s),app=$('#app'),bk=id=>BOOKS.find(b=>b.id===id)||CAT[id]||ETHER.find(b=>b.id===id)||null;
 let CAT={};try{CAT=JSON.parse(localStorage.getItem('book-cat')||'{}')||{}}catch(e){CAT={}}
 function keepBook(b){if(!b||!b.id)return;if(b.img&&!/^https?:\/\//i.test(b.img))delete b.img;const prev=CAT[b.id]||{},next={...prev,...b};if(!next.img&&prev.img)next.img=prev.img;if(!next.y&&prev.y)next.y=prev.y;if(!next.n&&prev.n)next.n=prev.n;if(!next.pn&&prev.pn)next.pn=prev.pn;if((!next.g||next.g==='고전')&&prev.g&&prev.g!=='고전')next.g=prev.g;if((!next.d||next.d===ETHER_BLURB)&&prev.d&&prev.d!==ETHER_BLURB)next.d=prev.d;if(!next.slug&&prev.slug)next.slug=prev.slug;CAT[b.id]=next;try{localStorage.setItem('book-cat',JSON.stringify(CAT))}catch(e){}}
 async function publishCat(id){const b=bk(id);if(!b)return;await wr('cat/'+id,{t:b.t,a:b.a||'',y:b.y||'',g:b.g||'',n:b.n||'',d:b.d||'',c:b.c||'#3182f6',img:b.img||'',isbn:b.isbn||'',slug:b.slug||''})}
@@ -219,7 +219,6 @@ function upd(){clearTimeout(timer);timer=setTimeout(async()=>{if(Date.now()<quie
  const a=document.activeElement;if(view==='read'&&((a&&(a.isContentEditable||a.id==='pgo'))||(getSelection()&&!getSelection().isCollapsed)))return;
  render();if(openAnnId)refreshThread()},150)}
 const API='https://br-late-dew-bi8aikyy-bookapi.compute.c-5.ap-southeast-1.aws.neon.tech/';
-const FIND='https://br-late-dew-bi8aikyy-bookfind.compute.c-5.ap-southeast-1.aws.neon.tech/';
 function sharedBackend(my,myName){
  const store={},names={},colL={},docL={};let gen=0;
  const clone=v=>JSON.parse(JSON.stringify(v??{}));
@@ -293,7 +292,7 @@ async function init(){
 const me=()=>M.find(m=>m.id===myid)||{pos:{},st:0};
 function bookSt(m,id){const map=m&&m.sts;if(map&&typeof map==='object')return map[id]!=null?map[id]||0:0;return (m&&m.st)||0}
 function personSt(m){const map=m&&m.sts;if(!map||typeof map!=='object')return (m&&m.st)||0;const v=Object.values(map);if(!v.length)return (m&&m.st)||0;if(v.some(x=>x===0))return 0;if(v.some(x=>x===1))return 1;return 2}
-const notif=()=>REP.filter(r=>{if(r.uid===myid||!(r.t>seenT))return false;const a=ANN.find(x=>x.id===r.ann);return !!(a&&a.book&&hasBook(myid,a.book))}).sort((a,b)=>b.t-a.t);
+const notif=()=>REP.filter(r=>{if(r.uid===myid||!(r.t>seenT))return false;const a=ANN.find(x=>x.id===r.ann);return !!(a&&isEther(a.book)&&hasBook(myid,a.book))}).sort((a,b)=>b.t-a.t);
 const markSeen=()=>wr('data/users/'+myid+'/seen',{t:Date.now()});
 const reps=id=>REP.filter(r=>r.ann===id).sort((a,b)=>a.t-b.t);
 
@@ -305,7 +304,8 @@ async function ensureMe(){if(ensuring||!myid)return;const m=M.find(x=>x.id===myi
  const base=m||{pos:{},st:0,t:Date.now()};
  try{await wr('members/'+myid,{...base,id:undefined,code})}finally{ensuring=false}}
 function hasBook(uid,bookId){const mine=MINE.find(x=>x.id===uid);if(mine&&(mine.left||[]).includes(bookId))return false;if(mine&&(mine.books||[]).includes(bookId))return true;if(BKS.some(b=>b.id===bookId&&b.by===uid))return true;if(BKS.some(b=>b.id===bookId)&&!SHARES.some(s=>s.book===bookId))return true;return false}
-function myBookIds(){return ((MINE.find(x=>x.id===myid)||{}).books||[]).filter(id=>id&&!BOOKS.some(b=>b.id===id)&&hasBook(myid,id)&&bk(id))}
+function isEther(id){return ETHER.some(b=>b.id===id)}
+function myBookIds(){return ((MINE.find(x=>x.id===myid)||{}).books||[]).filter(id=>isEther(id)&&hasBook(myid,id)&&bk(id))}
 function myPals(){const ids=new Set(((PALS.find(p=>p.id===myid)||{}).ids)||[]);return M.filter(m=>m.id!==myid&&ids.has(m.id))}
 function readers(bookId){const ids=new Set([myid,...myPals().map(p=>p.id)]);return M.filter(m=>ids.has(m.id)&&(m.id===myid||hasBook(m.id,bookId)))}
 function copyText(t){navigator.clipboard.writeText(t).then(()=>toast('복사했어요')).catch(()=>toast(t))}
@@ -341,7 +341,7 @@ function home(){
  h+=readCard(id);
  h+=`<h2>코멘트</h2><div class="card" style="padding:4px 16px">${cs.length?cs.map(commentRow).join(''):'<div class="empty">아직 코멘트가 없어요</div>'}</div>`;
  return h}
-function commentList(){const cs=REP.filter(r=>{const a=ANN.find(x=>x.id===r.ann);return a&&a.book&&hasBook(myid,a.book)}).sort((a,b)=>b.t-a.t).slice(0,12);
+function commentList(){const cs=REP.filter(r=>{const a=ANN.find(x=>x.id===r.ann);return a&&isEther(a.book)&&hasBook(myid,a.book)}).sort((a,b)=>b.t-a.t).slice(0,12);
  const rows=cs.map(r=>{const fresh=r.uid!==myid&&r.t>seenT;return `<button class="li" onclick="closeSheet();openAnn('${r.ann}')"><div class="grow"><div style="line-height:1.5">"${esc(r.m)}"</div><div class="sub" style="margin-top:4px">${esc(nm(r.uid))} · ${ago(r.t)}${fresh?' · <b style="color:var(--blue)">새 댓글</b>':''}</div></div></button>`}).join('');
  if(cs.some(r=>r.uid!==myid&&r.t>seenT))markSeen();
  sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">최근 코멘트</div><button onclick="closeSheet()" style="font-size:20px">✕</button></div><div class="card" style="padding:4px 16px;margin-top:12px">${rows||'<div class="empty">아직 코멘트가 없어요</div>'}</div>`)}
@@ -356,11 +356,10 @@ function etherSlug(b){return (b&&b.slug)||((b&&ETHER.find(x=>x.id===b.id))||{}).
 function etherReady(b){return !!(b&&b.y&&bookPages(b)&&b.g&&b.g!=='고전'&&b.d&&b.d!==ETHER_BLURB)}
 function bookInfo(id){const b=bk(id);if(!b)return;const owned=hasBook(myid,id),slug=etherSlug(b),wait=!!slug&&!etherReady(b);
  sheet(`<div class="binfo"><button class="iconbtn" onclick="closeSheet()" aria-label="닫기">✕</button>${cover(b,1)}<div class="bt">${esc(b.t)}</div><div class="sub who">${esc(b.a)}</div><div class="facts even"><div><span>장르</span><b id="pgen">${esc(wait?'':(b.g||'정보 없음'))}</b></div><div><span>분량</span><b id="plen">${esc(wait?'':pageAmount(b))}</b></div><div><span>연도</span><b id="pyear">${esc(wait?'':(b.y||'정보 없음'))}</b></div></div><div class="blurb" id="pblurb">${esc(wait?'':(b.d===ETHER_BLURB?'':(b.d||'')))}</div><div class="hint">${slug?`에테르 라이브러리 한국어 완역이에요. <a href="https://etherxync.com/library/books/${esc(slug)}/" target="_blank" rel="noopener">출처 · CC BY-NC 4.0</a>`:'분량은 인쇄된 책 쪽수예요. 읽기에서는 도서관이 공개한 소개와 목차를 봐요.'}</div><button class="btn" onclick="readAlone('${id}')">${owned?'내 서재로 가기':'서재에 담기'}</button></div>`);
- if(wait)fillEther(id);else if(!slug&&!bookPages(b))fillPages(id)}
+ if(wait)fillEther(id)}
 let etherSeq=0;
 function etherYear(orig){const tail=String(orig||'').split(',').slice(1).join(',').replace(/\s+/g,' ').trim();const y=tail.match(/\d{3,4}/);return y?y[0]:tail}
 async function fillEther(id){const seq=++etherSeq,b=bk(id);if(!b)return;const slug=etherSlug(b);if(!slug)return;try{const r=await fetch('https://etherxync.com/library/books/'+encodeURIComponent(slug)+'/');if(!r.ok||seq!==etherSeq)return;const html=await r.text();if(seq!==etherSeq)return;const text=re=>{const m=html.match(re);return m?m[1].replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim():''};const g=text(/<a class="cat-chip"[^>]*>([\s\S]*?)<\/a>/),d=text(/<p class="book-tagline">([\s\S]*?)<\/p>/),y=etherYear(text(/<span class="au-orig">([\s\S]*?)<\/span>/)),n=(html.match(/"numberOfPages"\s*:\s*(\d+)/)||[])[1];[b,ETHER.find(x=>x.id===id)].filter(Boolean).forEach(item=>{if(g)item.g=g;if(d)item.d=d;if(y)item.y=y;if(n)item.n=n+'쪽';if(!item.slug)item.slug=slug});keepBook(b);if(seq!==etherSeq)return;const gen=$('#pgen'),len=$('#plen'),year=$('#pyear'),blurb=$('#pblurb');if(gen)gen.textContent=b.g||'정보 없음';if(len)len.textContent=pageAmount(b);if(year)year.textContent=b.y||'정보 없음';if(blurb)blurb.textContent=b.d&&b.d!==ETHER_BLURB?b.d:'';if(hasBook(myid,id))publishCat(id)}catch(e){if(seq!==etherSeq)return;const gen=$('#pgen');if(gen&&!gen.textContent)gen.textContent='정보 없음'}}
-async function fillPages(id){const b=bk(id);if(!b)return;try{const r=await fetch(FIND+'?body=1&t='+encodeURIComponent(b.t||'')+'&isbn='+encodeURIComponent(b.isbn||''));const data=await r.json();if(!data.n)return;b.n=data.n;keepBook(b);const el=$('#plen');if(el)el.textContent=pageAmount(b);if(hasBook(myid,id))publishCat(id)}catch(e){}}
 function flyToShelf(src){if(!src||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const r=src.getBoundingClientRect(),fly=src.cloneNode(true);fly.removeAttribute('id');fly.classList.add('fly');
  fly.style.left=r.left+'px';fly.style.top=r.top+'px';fly.style.width=r.width+'px';fly.style.height=r.height+'px';document.body.appendChild(fly);
  const tab=document.querySelector('.tabs button:nth-child(3)'),t=tab?tab.getBoundingClientRect():{left:innerWidth*.62,top:innerHeight-52,width:48,height:40};
@@ -369,15 +368,11 @@ function flyToShelf(src){if(!src||matchMedia('(prefers-reduced-motion: reduce)')
 function putMine(uid,bookId,add){const cur=MINE.find(x=>x.id===uid);let books=[...((cur&&cur.books)||[])],left=[...((cur&&cur.left)||[])];if(add){if(!books.includes(bookId))books.push(bookId);left=left.filter(b=>b!==bookId)}else{books=books.filter(b=>b!==bookId);if(!left.includes(bookId))left.push(bookId)}if(cur){cur.books=books;cur.left=left}else MINE.push({id:uid,books,left});return {books,left}}
 function shelf(id){return putMine(myid,id,true).books}
 async function readAlone(id){quiet=Date.now()+800;const src=$('#pick'),had=hasBook(myid,id);flyToShelf(src);closeSheet();const data=putMine(myid,id,true);landed=id;tab='mine';render();toast(had?'이미 내 서재에 있어요':'내 서재에 담았어요');if(!had){await wr('mine/'+myid,data);await publishCat(id)}}
-let hits=[],hitQ='',hitSeq=0,hitTimer;
-function skel(){const row='<div class="sk" aria-hidden="true"><i class="cv"></i><div class="grow"><i class="ln"></i><i class="ln s"></i></div></div>';return '<div class="card" style="padding:6px 20px" aria-busy="true">'+row+row+row+row+'</div>'}
 function etherBooks(q){const n=String(q||'').replace(/\s+/g,'').toLowerCase();return ETHER.filter(b=>!n||(b.t+b.a).replace(/\s+/g,'').toLowerCase().includes(n))}
 function bookRow(b){const mine=hasBook(myid,b.id),meta=[b.a||'저자 정보 없음',b.y,b.n].filter(Boolean).join(' · ');return `<button class="li" onclick="pickHit('${b.id}')">${cover(b)}<div class="grow"><div style="font-weight:700">${esc(b.t)}</div><div class="sub">${esc(meta)}</div></div>${mine?'<span class="chip">보유중</span>':''}</button>`}
 function etherHTML(q){const list=etherBooks(q);if(!list.length)return '';return '<div class="sub" style="margin:0 2px 8px">도서 '+list.length+'권</div><div class="card" style="padding:6px 20px">'+list.map(bookRow).join('')+'</div>'}
-function filt(){const q=$('#q')?$('#q').value.trim():'',box=$('#bl');if(!box)return;clearTimeout(hitTimer);if(q.length<2){hitSeq++;hits=[];hitQ='';box.innerHTML=etherHTML('');return}if(hitQ===q){box.innerHTML=etherHTML(q)+hitHTML();return}box.innerHTML=etherHTML(q)+skel();hitTimer=setTimeout(()=>findBooks(q),400)}
-function hitHTML(){if(!hitQ)return '';if(!hits.length)return etherBooks(hitQ).length?'':'<div class="sub" style="padding:4px 2px">국립중앙도서관에서 찾지 못했어요</div>';return '<div class="sub" style="margin:14px 2px 8px">국립중앙도서관</div><div class="card" style="padding:6px 20px">'+hits.map(bookRow).join('')+'</div>'}
-function pickHit(id){const b=ETHER.find(x=>x.id===id)||hits.find(x=>x.id===id)||bk(id);if(!b)return;keepBook(b);bookInfo(id)}
-async function findBooks(q){const seq=++hitSeq;try{const r=await fetch(FIND+'?q='+encodeURIComponent(q));const data=await r.json();if(seq!==hitSeq||($('#q')&&$('#q').value.trim())!==q)return;hits=(data.books||[]).filter(b=>b&&/^[ni][A-Za-z0-9]{1,24}$/.test(b.id)&&b.t);hits.forEach(keepBook);hitQ=q}catch(e){if(seq!==hitSeq)return;const box=$('#bl');if(box)box.innerHTML=etherHTML(q)+'<div class="sub" style="padding:4px 2px">도서 정보를 불러오지 못했어요</div>';return}const box=$('#bl');if(box)box.innerHTML=etherHTML(q)+hitHTML()}
+function filt(){const box=$('#bl');if(!box)return;const q=$('#q')?$('#q').value.trim():'';box.innerHTML=etherHTML(q)||'<div class="sub" style="padding:4px 2px">찾는 책이 없어요</div>'}
+function pickHit(id){const b=ETHER.find(x=>x.id===id);if(!b)return;keepBook(b);bookInfo(id)}
 async function grant(uid,bookId){const data=putMine(uid,bookId,true);await wr('mine/'+uid,data)}
 async function share(id){await ensureMe();await publishCat(id);const existed=BKS.some(b=>b.id===id),had=SHARES.some(s=>s.book===id);
  if(!existed)await wr('books/'+id,{by:myid,t:Date.now()});
@@ -394,7 +389,7 @@ function pickAll(){document.querySelectorAll('#picks input:not(:disabled)').forE
 function pickCount(){const n=document.querySelectorAll('#picks input:checked:not(:disabled)').length,b=$('#send');if(b)b.textContent=n?n+'명에게 보내기':'선택한 친구에게 보내기'}
 async function sendBook(id){const ids=[...document.querySelectorAll('#picks input:checked:not(:disabled)')].map(el=>el.value);if(!ids.length)return toast('보낼 친구를 선택해주세요');
  for(const uid of ids)await grant(uid,id);closeSheet();toast(ids.length+'명에게 보냈어요')}
-async function joinBook(){const code=(($('#bcode')&&$('#bcode').value)||'').trim().toUpperCase();if(!code)return toast('공유 코드를 입력해주세요');const s=SHARES.find(x=>x.id===code);if(!s)return toast('없는 공유 코드예요');
+async function joinBook(){const code=(($('#bcode')&&$('#bcode').value)||'').trim().toUpperCase();if(!code)return toast('공유 코드를 입력해주세요');const s=SHARES.find(x=>x.id===code);if(!s)return toast('없는 공유 코드예요');if(!isEther(s.book))return toast('이 책은 더 이상 받을 수 없어요');
  await grant(myid,s.book);if(!BKS.some(b=>b.id===s.book))await wr('books/'+s.book,{by:s.by||myid,t:s.t||Date.now()});closeSheet();toast(eul((bk(s.book)||{}).t||'책')+' 서재에 담았어요');tab='home';render()}
 function mine(){const ids=myBookIds(),read=ids.filter(id=>bookSt(me(),id)<2),done=ids.filter(id=>bookSt(me(),id)===2);
  return '<h1>내 서재</h1><div class="card"><div style="font-weight:700;margin-bottom:8px">공유 코드로 책 받기</div><div class="row"><input id="bcode" maxlength="6" placeholder="책 공유 코드" style="text-transform:uppercase"><button class="btn" style="width:auto;padding:15px 18px" onclick="joinBook()">받기</button></div></div>'+statusBoard()+(read.length?'<h2>읽는 책</h2>'+read.map(id=>row({id})).join(''):'')+(done.length?'<h2>완독한 책</h2>'+`<div class="covers">${done.map(id=>{const b=bk(id);return b?`<div class="slot"><button onclick="openBook('${b.id}')" aria-label="${esc(b.t)}">${cover(b)}</button><button class="iconbtn" aria-label="더보기" onclick="doneMenu('${b.id}')">${ico('more')}</button></div>`:''}).join('')}</div>`:'')}
@@ -423,12 +418,7 @@ function xhtmlBlocks(xml){const out=[];const re=/<(h[1-3]|p)\b[^>]*>([\s\S]*?)<\
 function chunkParas(paras){const pages=[];let cur=[],size=0;for(const p of paras){if(cur.length&&(cur.length>=3||size>420)){pages.push(cur);cur=[];size=0}cur.push(p);size+=p.length}if(cur.length)pages.push(cur);return pages}
 async function etherPages(slug){const r=await fetch('https://etherxync.com/library/files/'+encodeURIComponent(slug)+'.epub');if(!r.ok)throw new Error('epub');const files=await unzipEp(await r.arrayBuffer()),dec=new TextDecoder('utf-8'),text=b=>dec.decode(b||new Uint8Array());const opfHref=((text(files['META-INF/container.xml']).match(/full-path="([^"]+)"/)||[])[1])||'';const opf=text(files[opfHref]),base=opfHref.includes('/')?opfHref.slice(0,opfHref.lastIndexOf('/')+1):'',man={};for(const tag of opf.match(/<item\b[^>]*>/g)||[]){const id=(tag.match(/\bid="([^"]+)"/)||[])[1],href=(tag.match(/\bhref="([^"]+)"/)||[])[1];if(id&&href)man[id]=decodeURIComponent(href.split('#')[0])}const paras=[];for(const id of [...opf.matchAll(/<itemref\b[^>]*idref="([^"]+)"/g)].map(m=>m[1])){const path=base+(man[id]||'');if(!path||/cover|titlepage|nav\.xhtml|판권/i.test(path)||!files[path])continue;paras.push(...xhtmlBlocks(text(files[path])))}return chunkParas(paras)}
 async function loadEther(id){const b=bk(id);let pages=[];try{pages=await etherPages(b.slug)}catch(e){}if(!pages.length)pages=[['본문을 불러오지 못했어요.','에테르 라이브러리 연결을 다시 시도해 주세요.']];else{b.pn=pages.length;if(!bookPages(b))b.n=pages.length+'쪽';keepBook(b)}BODY[id]={pages,ether:true};fitPage(id);if(view==='read'&&reading===id)renderReader()}
-async function loadBody(id){const b=bk(id);if(!b)return;if(BODY[id]){fitPage(id);if(view==='read'&&reading===id)renderReader();return}if(b.slug)return loadEther(id);
- let data={},pages=[],intro=false;
- try{const r=await fetch(FIND+'?body=1&t='+encodeURIComponent(b.t||'')+'&isbn='+encodeURIComponent(b.isbn||''));data=await r.json();pages=Array.isArray(data.pages)?data.pages.filter(p=>Array.isArray(p)&&p.length):[];intro=!!pages.length&&data.intro!==false}catch(e){}
- if(!pages.length)pages=[[b.d||'이 책은 도서관에서 소개 글을 찾지 못했어요.','인쇄된 본문은 이 앱으로 가져올 수 없어요.']];
- if(!b.img&&data.img&&/^https?:\/\//i.test(data.img))b.img=data.img;if(data.n)b.n=data.n;if(intro)b.pn=pages.length;keepBook(b);BODY[id]={pages,intro};
- fitPage(id);if(view==='read'&&reading===id)renderReader()}
+async function loadBody(id){const b=bk(id);if(!b)return;if(BODY[id]){fitPage(id);if(view==='read'&&reading===id)renderReader();return}if(etherSlug(b))return loadEther(id);BODY[id]={pages:[['이 책은 더 이상 제공되지 않아요.']]};fitPage(id);if(view==='read'&&reading===id)renderReader()}
 function openBook(id){if(!hasBook(myid,id)){toast('공유 코드로 책을 먼저 받아주세요');return}remember(id);reading=id;view='read';page=(me().pos||{})[id]||1;render();loadBody(id)}
 function saveShow(){try{localStorage.setItem('book-show',JSON.stringify(SHOW))}catch(e){}}
 function marksOpen(){return SHOW.c&&SHOW.h&&SHOW.u&&SHOW.txt&&SHOW.emo&&!SHOW.mine}
