@@ -146,7 +146,11 @@ textarea{width:100%;font:inherit;padding:14px;border-radius:5px;border:1.5px sol
 .stk .sz{right:-8px;bottom:-8px;cursor:nwse-resize}
 .stk.act::before{content:"";position:absolute;left:50%;top:-18px;width:1.5px;height:16px;background:var(--tx);pointer-events:none}
 .stk.act .x,.stk.act .hdl{display:block}
-.rbar{display:flex;gap:8px;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
+.rbar{position:relative;z-index:6;display:flex;gap:8px;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
+.navpop{position:fixed;left:50%;bottom:0;z-index:5;width:min(480px,100%);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 20px;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(25,31,40,.08);transform:translate(-50%,calc(100% + 12px));transition:transform .28s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.navpop.on{transform:translate(-50%,0);pointer-events:auto}
+.navpop .chip{padding:10px 16px;font-size:14px}
+@media(prefers-reduced-motion:reduce){.navpop{transition:none}}
 .rbar button{flex:1;padding:13px;border-radius:5px;background:var(--bg);font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px}
 .rbar button.p{background:var(--blue);color:#fff}
 /* sheet */
@@ -499,17 +503,20 @@ function renderReader(){
  const note=intro?`<div class="note">도서관이 공개한 소개와 목차예요.${printed?' 인쇄본은 '+printed+'쪽이고,':''} 소설 본문은 제공되지 않아요.</div>`:'';
  const credit=pack.ether?`<div class="credit"><a href="https://etherxync.com/library/books/${esc(b.slug||'')}/" target="_blank" rel="noopener">에테르 라이브러리 번역 · CC BY-NC 4.0</a></div>`:'';
  app.innerHTML=`<div class="top"><div class="side"><button onclick="leave()" aria-label="뒤로">←</button></div><div class="t">${esc(b.t)}</div><div class="side r"><button class="${marksOpen()?'':'on'}" onclick="showSheet()" aria-label="표시">${ico('eye')}</button><button onclick="leave()" aria-label="홈">${ico('home')}</button></div></div>
- <div class="scroll" style="padding:0 0 8px"><div class="page" id="pg"><div class="pno">${intro?'소개':'PAGE'} ${String(page).padStart(3,'0')}</div>${note}${pages[i].map((_,k)=>`<p data-p="${k}">${paraHTML(page,k)}</p>`).join('')}${credit}${STK.filter(s=>s.page===page&&visStk(s)).sort((a,b)=>(a.z||0)-(b.z||0)).map(stkH).join('')}</div>
- <div class="row" style="justify-content:space-between;padding:6px 20px"><button class="chip" ${i?'':'disabled style="opacity:.3"'} onclick="go(${i-1})">이전</button><label class="pager"><input id="pgo" inputmode="numeric" enterkeyhint="go" maxlength="4" aria-label="페이지 번호" value="${i+1}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" onblur="jumpPage(this)"><span>/ ${pages.length}</span></label><button class="chip" ${i<pages.length-1?'':'disabled style="opacity:.3"'} onclick="go(${i+1})">다음</button></div></div>
+ <div class="scroll" style="padding:0 0 8px"><div class="page" id="pg"><div class="pno">${intro?'소개':'PAGE'} ${String(page).padStart(3,'0')}</div>${note}${pages[i].map((_,k)=>`<p data-p="${k}">${paraHTML(page,k)}</p>`).join('')}${credit}${STK.filter(s=>s.page===page&&visStk(s)).sort((a,b)=>(a.z||0)-(b.z||0)).map(stkH).join('')}</div></div>
+ <div class="navpop${navOn?' on':''}" id="navpop"><button class="chip" ${i?'':'disabled style="opacity:.3"'} onclick="go(${i-1})">이전</button><label class="pager"><input id="pgo" inputmode="numeric" enterkeyhint="go" maxlength="4" aria-label="페이지 번호" value="${i+1}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" onblur="jumpPage(this)"><span>/ ${pages.length}</span></label><button class="chip" ${i<pages.length-1?'':'disabled style="opacity:.3"'} onclick="go(${i+1})">다음</button></div>
  <div class="rbar"><button onclick="addNote()">${ico('type')} 텍스트</button><button onclick="stickerSheet()">${ico('star')} 스티커</button><button class="p" onclick="markMenu()">${ico('chat')} 코멘트</button></div>`;
  putScroll(hold);
+ const rail=$('.rbar'),pop=$('#navpop');if(rail&&pop)pop.style.bottom=(rail.offsetHeight+Math.round(innerHeight-rail.getBoundingClientRect().bottom))+'px';
  document.querySelectorAll('.stk').forEach(dragInit);
- $('#pg').addEventListener('pointerdown',e=>{if(!e.target.closest('.stk'))document.querySelectorAll('.stk.act').forEach(n=>n.classList.remove('act'));selInfo=null});
+ const sc=$('#app .scroll');let navTap=null;
+ sc.addEventListener('pointerdown',e=>{if(!e.target.closest('.stk'))document.querySelectorAll('.stk.act').forEach(n=>n.classList.remove('act'));selInfo=null;navTap=e.target.closest('.stk,a,.ann,button')?null:{x:e.clientX,y:e.clientY}});
+ sc.addEventListener('pointerup',e=>{if(!navTap)return;const start=navTap;navTap=null;if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>8)return;if(getSelection()&&!getSelection().isCollapsed)return;navOn=!navOn;const bar=$('#navpop');if(bar)bar.classList.toggle('on',navOn)});
  if(flash){const f=document.querySelector('.flash');if(f)f.scrollIntoView({block:'center'});const id=flash;flash=null;setTimeout(()=>openAnn2(id),500)}}
 function jumpPage(el){const pages=bookText()||[],n=parseInt(String(el&&el.value||'').replace(/\D/g,''),10);if(!pages.length)return;if(!n||n<1||n>pages.length){if(el)el.value=page;toast('1부터 '+pages.length+'쪽 사이예요');return}if(n!==page)go(n-1)}
 async function go(i){const pages=bookText()||[];if(!pages[i])return;page=i+1;selInfo=null;const m=me();await wr('members/'+myid,{...m,id:undefined,pos:{...(m.pos||{}),[reading]:page},st:m.st||0,t:Date.now(),code:m.code});renderReader()}
-function leave(){selInfo=null;view=null;render()}
-let selInfo=null;
+function leave(){selInfo=null;navOn=false;view=null;render()}
+let navOn=false,selInfo=null;
 document.addEventListener('selectionchange',()=>{const old=$('.sel'),s=getSelection();
  if(view!=='read'||!s.rangeCount||s.isCollapsed){if(old)old.remove();return}
  const r=s.getRangeAt(0),n=r.startContainer.nodeType===3?r.startContainer.parentElement:r.startContainer,p=n.closest&&n.closest('p[data-p]');
