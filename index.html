@@ -490,17 +490,17 @@ function renderReader(){
  app.innerHTML=`<div class="top"><div class="side"><button onclick="leave()" aria-label="뒤로">←</button></div><div class="t">${esc(b.t)}</div><div class="side r"><button class="${marksOpen()?'':'on'}" onclick="showSheet()" aria-label="표시">${ico('eye')}</button><button onclick="leave()" aria-label="홈">${ico('home')}</button></div></div>
  <div class="scroll" style="padding:0 0 8px"><div class="page" id="pg"><div class="pno">${intro?'소개':'PAGE'} ${String(page).padStart(3,'0')}</div>${note}${pages[i].map((_,k)=>`<p data-p="${k}">${paraHTML(page,k)}</p>`).join('')}${credit}${STK.filter(s=>s.page===page&&visStk(s)).sort((a,b)=>(a.z||0)-(b.z||0)).map(stkH).join('')}</div>
  <div class="row" style="justify-content:space-between;padding:6px 20px"><button class="chip" ${i?'':'disabled style="opacity:.3"'} onclick="go(${i-1})">이전</button><label class="pager"><input id="pgo" inputmode="numeric" enterkeyhint="go" maxlength="4" aria-label="페이지 번호" value="${i+1}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" onblur="jumpPage(this)"><span>/ ${pages.length}</span></label><button class="chip" ${i<pages.length-1?'':'disabled style="opacity:.3"'} onclick="go(${i+1})">다음</button></div></div>
- <div class="rbar"><button onclick="addNote()">${ico('type')} 텍스트</button><button onclick="stickerSheet()">${ico('star')} 스티커</button><button class="p" onclick="toast('문장을 드래그해서 선택해보세요')">${ico('chat')} 코멘트</button></div>`;
+ <div class="rbar"><button onclick="addNote()">${ico('type')} 텍스트</button><button onclick="stickerSheet()">${ico('star')} 스티커</button><button class="p" onclick="markMenu()">${ico('chat')} 코멘트</button></div>`;
  putScroll(hold);
  document.querySelectorAll('.stk').forEach(dragInit);
- $('#pg').addEventListener('pointerdown',e=>{if(!e.target.closest('.stk'))document.querySelectorAll('.stk.act').forEach(n=>n.classList.remove('act'))});
+ $('#pg').addEventListener('pointerdown',e=>{if(!e.target.closest('.stk'))document.querySelectorAll('.stk.act').forEach(n=>n.classList.remove('act'));selInfo=null});
  if(flash){const f=document.querySelector('.flash');if(f)f.scrollIntoView({block:'center'});const id=flash;flash=null;setTimeout(()=>openAnn2(id),500)}}
 function jumpPage(el){const pages=bookText()||[],n=parseInt(String(el&&el.value||'').replace(/\D/g,''),10);if(!pages.length)return;if(!n||n<1||n>pages.length){if(el)el.value=page;toast('1부터 '+pages.length+'쪽 사이예요');return}if(n!==page)go(n-1)}
-async function go(i){const pages=bookText()||[];if(!pages[i])return;page=i+1;const m=me();await wr('members/'+myid,{...m,id:undefined,pos:{...(m.pos||{}),[reading]:page},st:m.st||0,t:Date.now(),code:m.code});renderReader()}
-function leave(){view=null;render()}
+async function go(i){const pages=bookText()||[];if(!pages[i])return;page=i+1;selInfo=null;const m=me();await wr('members/'+myid,{...m,id:undefined,pos:{...(m.pos||{}),[reading]:page},st:m.st||0,t:Date.now(),code:m.code});renderReader()}
+function leave(){selInfo=null;view=null;render()}
 let selInfo=null;
 document.addEventListener('selectionchange',()=>{const old=$('.sel'),s=getSelection();
- if(view!=='read'||!s.rangeCount||s.isCollapsed){if(old)old.remove();selInfo=null;return}
+ if(view!=='read'||!s.rangeCount||s.isCollapsed){if(old)old.remove();return}
  const r=s.getRangeAt(0),n=r.startContainer.nodeType===3?r.startContainer.parentElement:r.startContainer,p=n.closest&&n.closest('p[data-p]');
  if(!p||!p.contains(r.endContainer))return;
  const st=origAt(p,r.startContainer,r.startOffset),en=origAt(p,r.endContainer,r.endOffset),a0=Math.min(st,en),b0=Math.max(st,en);
@@ -509,7 +509,9 @@ document.addEventListener('selectionchange',()=>{const old=$('.sel'),s=getSelect
  const b=r.getBoundingClientRect(),d=document.createElement('div');d.className='sel';d.style.top=Math.max(8,b.top-56)+'px';d.style.left='8px';
  d.innerHTML=`<button data-a="c">${ico('chat')} 코멘트</button><button data-a="h">${ico('pen')} 형광펜</button><button data-a="u">${ico('line')} 밑줄</button><button data-a="s">${ico('mail')} 공유</button>`;
  d.onmousedown=e=>e.preventDefault();d.ontouchstart=e=>e.preventDefault();
- d.onclick=e=>{const btn=e.target.closest('button'),a=btn&&btn.dataset.a;if(!a||!selInfo)return;const si=selInfo;getSelection().removeAllRanges();d.remove();if(a==='s'){startLetter(si);return}mk(a,si)};document.body.appendChild(d);d.style.left=Math.max(8,Math.min(b.left,innerWidth-d.offsetWidth-8))+'px'});
+ d.onclick=e=>{const btn=e.target.closest('button'),a=btn&&btn.dataset.a;if(!a||!selInfo)return;const si=selInfo;selInfo=null;getSelection().removeAllRanges();d.remove();if(a==='s'){startLetter(si);return}mk(a,si)};document.body.appendChild(d);d.style.left=Math.max(8,Math.min(b.left,innerWidth-d.offsetWidth-8))+'px'});
+function markMenu(){const si=selInfo;if(!si||!String(si.text||'').trim())return toast('문장을 드래그해서 선택해보세요');const pop=$('.sel');if(pop)pop.remove();const s=getSelection();if(s)s.removeAllRanges();sheet(`<div class="row"><div class="grow" style="font-weight:700;font-size:18px">이 문장</div><button class="iconbtn" onclick="closeSheet()" aria-label="닫기">✕</button></div><div class="quote">"${esc(si.text)}"</div><div class="card" style="padding:4px 16px"><button class="li" onclick="pickMark('c')">${ico('chat')} 코멘트</button><button class="li" onclick="pickMark('h')">${ico('pen')} 형광펜</button><button class="li" onclick="pickMark('u')">${ico('line')} 밑줄</button><button class="li" onclick="pickMark('s')">${ico('mail')} 공유</button></div>`)}
+function pickMark(a){const si=selInfo;if(!si)return;selInfo=null;if(a==='s'){startLetter(si);return}if(a==='c'){mk(a,si);return}closeSheet();mk(a,si)}
 const ANAME={c:'코멘트',h:'형광펜',u:'밑줄'};
 async function mk(a,si){
  if(ANN.some(x=>x.page===page&&x.p===si.p&&x.type===a&&x.s<si.e&&si.s<x.e)){toast(a==='c'?'이미 코멘트가 있는 구간이에요':a==='h'?'이미 형광펜이 있는 구간이에요':'이미 밑줄이 있는 구간이에요');return}
