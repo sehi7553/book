@@ -149,7 +149,7 @@ textarea{width:100%;font:inherit;padding:14px;border-radius:5px;border:1.5px sol
 .rbar{position:relative;z-index:6;display:flex;gap:8px;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
 .navpop{position:fixed;left:50%;bottom:0;z-index:5;width:min(480px,100%);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 20px;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(25,31,40,.08);transform:translate(-50%,calc(100% + 12px));transition:transform .28s cubic-bezier(.2,.8,.2,1);pointer-events:none}
 .navpop.on{transform:translate(-50%,0);pointer-events:auto}
-.navpop .chip{flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;padding:16px 12px;font-size:18px}
+.navpop .chip{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 22px;font-size:15px}
 @media(prefers-reduced-motion:reduce){.navpop{transition:none}}
 .rbar button{flex:1;padding:13px;border-radius:5px;background:var(--bg);font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px}
 .rbar button.p{background:var(--blue);color:#fff}
