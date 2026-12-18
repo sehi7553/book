@@ -37,8 +37,28 @@ function httpUrl(value) {
 }
 
 function pageLabel(value) {
-  const n = String(value || '').replace(/[^\d]/g, '');
-  return n ? n + '쪽' : '';
+  const raw = clean(value);
+  if (!raw) return '';
+  const nums = raw.match(/\d{1,4}/g);
+  if (!nums) return '';
+  const pages = nums.map(Number).filter((n) => n > 0 && n < 10000);
+  if (!pages.length) return '';
+  const n = pages[pages.length - 1];
+  if (n < 8 && /책|권|\bvol\b/i.test(raw) && !/쪽|페이지|page|\bp\b/i.test(raw)) return '';
+  return n + '쪽';
+}
+
+function pageFrom(title, isbn, docs) {
+  const list = docs || [];
+  const code = digits(isbn);
+  if (code) {
+    const exact = list.find((doc) => digits(doc.EA_ISBN) === code && pageLabel(doc.PAGE));
+    if (exact) return pageLabel(exact.PAGE);
+  }
+  const key = fold(title);
+  const same = list.filter((doc) => fold(doc.TITLE) === key && pageLabel(doc.PAGE));
+  same.sort((a, b) => textSize(b) - textSize(a));
+  return same.length ? pageLabel(same[0].PAGE) : '';
 }
 
 function paragraphs(value) {
@@ -144,10 +164,10 @@ function book(item) {
   };
 }
 
-function applyDoc(item, doc) {
+function applyDoc(item, doc, docs) {
   if (!doc) return item;
   const img = httpUrl(doc.TITLE_URL);
-  const pages = pageLabel(doc.PAGE);
+  const pages = pageFrom(item.t, item.isbn, docs) || pageLabel(doc.PAGE);
   if (!item.img && img) item.img = img;
   if (pages) item.n = pages;
   const intro = clean(doc.BOOK_SUMMARY || doc.BOOK_INTRODUCTION).replace(/\s+/g, ' ');
@@ -168,7 +188,7 @@ export default {
         const docs = await seojiDocs(title);
         const doc = docFor(title, url.searchParams.get('isbn') || '', docs);
         if (!doc) return json({ pages: [] });
-        return json({ img: httpUrl(doc.TITLE_URL), n: pageLabel(doc.PAGE), pages: toPages(doc) });
+        return json({ img: httpUrl(doc.TITLE_URL), n: pageFrom(title, url.searchParams.get('isbn') || '', docs) || pageLabel(doc.PAGE), pages: toPages(doc) });
       } catch (error) {
         return json({ pages: [], error: 'lookup' }, 502);
       }
@@ -198,7 +218,7 @@ export default {
         const pages = doc ? toPages(doc) : [];
         if (!pages.length) continue;
         seen.add(next.id);
-        books.push(applyDoc(next, doc));
+        books.push(applyDoc(next, doc, docs));
         if (books.length >= 12) break;
       }
       return json({ books });
