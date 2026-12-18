@@ -96,10 +96,12 @@ textarea{width:100%;font:inherit;padding:14px;border-radius:5px;border:1.5px sol
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#333d4b;color:#fff;padding:13px 20px;border-radius:5px;font-size:14px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 /* reader */
-.page{position:relative;margin:10px 16px;background:var(--card);border-radius:5px;padding:30px 24px 40px;min-height:420px;font-family:"Noto Serif KR","Nanum Myeongjo",Batang,serif;font-size:18px;line-height:2;user-select:text;-webkit-user-select:text}
+.page{position:relative;margin:10px 16px;background:var(--card);border-radius:5px;padding:30px 24px 28px;min-height:420px;display:flex;flex-direction:column;font-family:"Noto Serif KR","Nanum Myeongjo",Batang,serif;font-size:18px;line-height:2;user-select:text;-webkit-user-select:text}
 .pno{font-family:Pretendard,-apple-system,sans-serif;font-size:12px;color:var(--mute);margin-bottom:8px}
 .page .note{font-family:Pretendard,-apple-system,sans-serif;font-size:13px;line-height:1.55;color:var(--sub);margin:0 0 16px}
-.page .note a,.binfo .hint a{color:var(--blue);font-weight:700}
+.binfo .hint a{color:var(--blue);font-weight:700}
+.page .credit{margin-top:auto;padding-top:28px;font-family:Pretendard,-apple-system,sans-serif;font-size:11px;line-height:1.4;color:var(--mute);text-align:center}
+.page .credit a{color:var(--mute);font-weight:400}
 .page p{margin:0 0 18px}
 .ann{border-radius:3px;cursor:pointer}
 .ann.h{background:var(--hl)}
@@ -455,9 +457,10 @@ function renderReader(){
  if(!pages){app.innerHTML=`<div class="top"><div class="side"><button onclick="leave()" aria-label="뒤로">←</button></div><div class="t">${esc(b.t)}</div><div class="side r"><button onclick="leave()" aria-label="홈">${ico('home')}</button></div></div><div class="scroll" style="padding:0 0 8px"><div class="page" aria-busy="true"><div class="pno">PAGE</div><div class="skline"></div><div class="skline"></div><div class="skline s"></div><div class="skline"></div><div class="skline s"></div></div></div>`;putScroll(hold);return}
  const i=Math.max(0,Math.min(pages.length-1,page-1));page=i+1;
  const pack=BODY[reading]||{},intro=!!pack.intro,printed=bookPages(b);
- const note=pack.ether?`<div class="note"><a href="https://etherxync.com/library/books/${esc(b.slug||'')}/" target="_blank" rel="noopener">에테르 라이브러리 번역 · CC BY-NC 4.0</a></div>`:(intro?`<div class="note">도서관이 공개한 소개와 목차예요.${printed?' 인쇄본은 '+printed+'쪽이고,':''} 소설 본문은 제공되지 않아요.</div>`:'');
+ const note=intro?`<div class="note">도서관이 공개한 소개와 목차예요.${printed?' 인쇄본은 '+printed+'쪽이고,':''} 소설 본문은 제공되지 않아요.</div>`:'';
+ const credit=pack.ether?`<div class="credit"><a href="https://etherxync.com/library/books/${esc(b.slug||'')}/" target="_blank" rel="noopener">에테르 라이브러리 번역 · CC BY-NC 4.0</a></div>`:'';
  app.innerHTML=`<div class="top"><div class="side"><button onclick="leave()" aria-label="뒤로">←</button></div><div class="t">${esc(b.t)}</div><div class="side r"><button class="${marksOpen()?'':'on'}" onclick="showSheet()" aria-label="표시">${ico('eye')}</button><button onclick="leave()" aria-label="홈">${ico('home')}</button></div></div>
- <div class="scroll" style="padding:0 0 8px"><div class="page" id="pg"><div class="pno">${intro?'소개':'PAGE'} ${String(page).padStart(3,'0')}</div>${note}${pages[i].map((_,k)=>`<p data-p="${k}">${paraHTML(page,k)}</p>`).join('')}${STK.filter(s=>s.page===page&&visStk(s)).map(stkH).join('')}</div>
+ <div class="scroll" style="padding:0 0 8px"><div class="page" id="pg"><div class="pno">${intro?'소개':'PAGE'} ${String(page).padStart(3,'0')}</div>${note}${pages[i].map((_,k)=>`<p data-p="${k}">${paraHTML(page,k)}</p>`).join('')}${credit}${STK.filter(s=>s.page===page&&visStk(s)).map(stkH).join('')}</div>
  <div class="row" style="justify-content:space-between;padding:6px 20px"><button class="chip" ${i?'':'disabled style="opacity:.3"'} onclick="go(${i-1})">이전</button><label class="pager"><input id="pgo" inputmode="numeric" enterkeyhint="go" maxlength="4" aria-label="페이지 번호" value="${i+1}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" onblur="jumpPage(this)"><span>/ ${pages.length}</span></label><button class="chip" ${i<pages.length-1?'':'disabled style="opacity:.3"'} onclick="go(${i+1})">다음</button></div></div>
  <div class="rbar"><button onclick="addNote()">${ico('type')} 텍스트</button><button onclick="stickerSheet()">${ico('star')} 스티커</button><button class="p" onclick="toast('문장을 드래그해서 선택해보세요')">${ico('chat')} 코멘트</button></div>`;
  putScroll(hold);
