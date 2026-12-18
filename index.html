@@ -185,7 +185,7 @@ const ST=['읽는 중','잠시 쉬는 중','완독'],STC=['','rest','done'],COL=
 const $=s=>document.querySelector(s),app=$('#app'),bk=id=>BOOKS.find(b=>b.id===id)||CAT[id]||null;
 let CAT={};try{CAT=JSON.parse(localStorage.getItem('book-cat')||'{}')||{}}catch(e){CAT={}}
 function keepBook(b){if(!b||!b.id)return;if(b.img&&!/^https?:\/\//i.test(b.img))delete b.img;CAT[b.id]=b;try{localStorage.setItem('book-cat',JSON.stringify(CAT))}catch(e){}}
-async function publishCat(id){const b=bk(id);if(!b)return;await wr('cat/'+id,{t:b.t,a:b.a||'',y:b.y||'',g:b.g||'',n:b.n||'',d:b.d||'',c:b.c||'#3182f6',img:b.img||''})}
+async function publishCat(id){const b=bk(id);if(!b)return;await wr('cat/'+id,{t:b.t,a:b.a||'',y:b.y||'',g:b.g||'',n:b.n||'',d:b.d||'',c:b.c||'#3182f6',img:b.img||'',isbn:b.isbn||''})}
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
 let db,user,myid,M=[],ANN=[],REP=[],STK=[],BKS=[],PALS=[],SHARES=[],MINE=[],seenT=0,U={},tab='home',view=null,page=1,reading='',flash=null,openAnnId=null,timer,ensuring,landed=null,quiet=0,SHOW={c:true,h:true,u:true,txt:true,emo:true,mine:false};
 try{const saved=JSON.parse(localStorage.getItem('book-show')||'null');if(saved)SHOW={...SHOW,...saved}}catch(e){}
@@ -394,8 +394,9 @@ async function addFriend(){const code=(($('#fcode')&&$('#fcode').value)||'').tri
 /* reader */
 function bookText(){return BODY[reading]&&BODY[reading].pages||null}
 function fitPage(id){const n=(BODY[id]&&BODY[id].pages||[]).length||1;if(page<1||page>n)page=1}
+async function removeUnread(id){view=null;const data=putMine(myid,id,false);quiet=Date.now()+1200;render();toast('본문을 가져올 수 없어 서재에서 뺐어요');await wr('mine/'+myid,data)}
 async function loadBody(id){const b=bk(id);if(!b)return;if(BODY[id]){fitPage(id);if(view==='read'&&reading===id)renderReader();return}
- try{const r=await fetch(FIND+'?body=1&t='+encodeURIComponent(b.t||''));const data=await r.json();if(data.img&&/^https?:\/\//i.test(data.img))b.img=data.img;if(data.n)b.n=data.n;keepBook(b);BODY[id]={pages:Array.isArray(data.pages)&&data.pages.length?data.pages:[['이 판본의 본문은 도서관에서 제공하지 않아요.']]}}catch(e){BODY[id]={pages:[['본문을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.']]}}
+ try{const r=await fetch(FIND+'?body=1&t='+encodeURIComponent(b.t||'')+'&isbn='+encodeURIComponent(b.isbn||''));const data=await r.json();const pages=Array.isArray(data.pages)?data.pages.filter(p=>Array.isArray(p)&&p.length):[];if(!pages.length){await removeUnread(id);return}if(!b.img&&data.img&&/^https?:\/\//i.test(data.img))b.img=data.img;if(data.n)b.n=data.n;keepBook(b);BODY[id]={pages}}catch(e){await removeUnread(id);return}
  fitPage(id);if(view==='read'&&reading===id)renderReader()}
 function openBook(id){if(!hasBook(myid,id)){toast('공유 코드로 책을 먼저 받아주세요');return}remember(id);reading=id;view='read';page=(me().pos||{})[id]||1;render();loadBody(id)}
 function saveShow(){try{localStorage.setItem('book-show',JSON.stringify(SHOW))}catch(e){}}

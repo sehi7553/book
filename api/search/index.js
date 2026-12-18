@@ -45,13 +45,13 @@ function paragraphs(value) {
   const lines = clean(value).split(/\n+/).map((line) => line.replace(/\s+/g, ' ').trim()).filter((line) => line.length > 1);
   const out = [];
   for (const line of lines) {
-    if (line.length <= 180) {
+    if (line.length <= 220) {
       out.push(line);
       continue;
     }
     const bits = line.split(/(?<=다\.|[.!?。])\s+/).map((bit) => bit.trim()).filter(Boolean);
-    if (bits.length < 2) out.push(line.slice(0, 500));
-    else out.push(...bits.map((bit) => bit.slice(0, 500)));
+    if (bits.length < 2) out.push(line);
+    else out.push(...bits);
   }
   return out;
 }
@@ -73,26 +73,34 @@ function toPages(doc) {
     size += para.length;
   }
   if (current.length) pages.push(current);
-  return pages.slice(0, 30);
+  return pages;
 }
 
-function score(doc) {
-  let value = 0;
-  if (httpUrl(doc.TITLE_URL)) value += 4;
-  if (pageLabel(doc.PAGE)) value += 2;
-  if (clean(doc.BOOK_INTRODUCTION)) value += 2;
-  if (clean(doc.BOOK_TB_CNT)) value += 1;
-  return value;
+function digits(value) {
+  return String(value || '').replace(/[^0-9Xx]/g, '').slice(0, 13);
 }
 
-function bestDoc(title, docs) {
+function textSize(doc) {
+  if (!doc) return 0;
+  return clean(doc.BOOK_INTRODUCTION).length + clean(doc.BOOK_SUMMARY).length + clean(doc.BOOK_TB_CNT).length;
+}
+
+function coverUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw || raw === '이용불가') return '';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return 'https://cover.nl.go.kr/' + raw.replace(/^\/+/, '');
+}
+
+function docFor(title, isbn, docs) {
+  const code = digits(isbn);
+  if (code) {
+    const exact = (docs || []).find((doc) => digits(doc.EA_ISBN) === code && textSize(doc) >= 80);
+    if (exact) return exact;
+  }
   const key = fold(title);
-  if (!key) return null;
-  const hits = (docs || []).filter((doc) => {
-    const name = fold(doc.TITLE);
-    return name && (name === key || name.includes(key) || key.includes(name));
-  });
-  hits.sort((a, b) => score(b) - score(a));
+  const hits = (docs || []).filter((doc) => fold(doc.TITLE) === key && textSize(doc) >= 80);
+  hits.sort((a, b) => textSize(b) - textSize(a));
   return hits[0] || null;
 }
 
@@ -101,7 +109,7 @@ async function seojiDocs(title) {
   api.searchParams.set('cert_key', process.env.NL_KEY);
   api.searchParams.set('result_style', 'json');
   api.searchParams.set('page_no', '1');
-  api.searchParams.set('page_size', '12');
+  api.searchParams.set('page_size', '20');
   api.searchParams.set('title', title);
   const response = await fetch(api);
   const data = await response.json();
@@ -131,7 +139,8 @@ function book(item) {
     n: '',
     d: (bits.join(' · ') || '국립중앙도서관 소장 도서예요.').slice(0, 160),
     c: color,
-    img: httpUrl(item.imageUrl)
+    img: coverUrl(item.imageUrl),
+    isbn: digits(item.isbn)
   };
 }
 
@@ -139,9 +148,9 @@ function applyDoc(item, doc) {
   if (!doc) return item;
   const img = httpUrl(doc.TITLE_URL);
   const pages = pageLabel(doc.PAGE);
-  if (img) item.img = img;
+  if (!item.img && img) item.img = img;
   if (pages) item.n = pages;
-  const intro = clean(doc.BOOK_INTRODUCTION).replace(/\s+/g, ' ');
+  const intro = clean(doc.BOOK_SUMMARY || doc.BOOK_INTRODUCTION).replace(/\s+/g, ' ');
   if (intro) item.d = intro.slice(0, 160);
   return item;
 }
@@ -157,7 +166,7 @@ export default {
       if (title.length < 1) return json({ pages: [] });
       try {
         const docs = await seojiDocs(title);
-        const doc = bestDoc(title, docs);
+        const doc = docFor(title, url.searchParams.get('isbn') || '', docs);
         if (!doc) return json({ pages: [] });
         return json({ img: httpUrl(doc.TITLE_URL), n: pageLabel(doc.PAGE), pages: toPages(doc) });
       } catch (error) {
@@ -172,7 +181,7 @@ export default {
     api.searchParams.set('srchTarget', 'total');
     api.searchParams.set('kwd', q);
     api.searchParams.set('pageNum', '1');
-    api.searchParams.set('pageSize', '8');
+    api.searchParams.set('pageSize', '20');
     api.searchParams.set('category', '도서');
     try {
       const [response, docs] = await Promise.all([
@@ -185,8 +194,12 @@ export default {
       for (const item of list) {
         const next = book(item);
         if (!next || seen.has(next.id)) continue;
+        const doc = docFor(next.t, next.isbn, docs);
+        const pages = doc ? toPages(doc) : [];
+        if (!pages.length) continue;
         seen.add(next.id);
-        books.push(applyDoc(next, bestDoc(next.t, docs)));
+        books.push(applyDoc(next, doc));
+        if (books.length >= 12) break;
       }
       return json({ books });
     } catch (error) {
