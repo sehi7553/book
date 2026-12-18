@@ -452,8 +452,9 @@ async function loadBody(id){const b=bk(id);if(!b)return;if(BODY[id]){fitPage(id)
 function openBook(id){if(!hasBook(myid,id)){toast('공유 코드로 책을 먼저 받아주세요');return}remember(id);reading=id;view='read';page=(me().pos||{})[id]||1;render();loadBody(id)}
 function saveShow(){try{localStorage.setItem('book-show',JSON.stringify(SHOW))}catch(e){}}
 function marksOpen(){return SHOW.c&&SHOW.h&&SHOW.u&&SHOW.txt&&SHOW.emo&&!SHOW.mine}
-function visAnn(a){if(!a)return false;if(SHOW.mine&&a.uid!==myid)return false;return SHOW[a.type]!==false}
-function visStk(s){if(SHOW.mine&&s.uid!==myid)return false;return s.kind==='note'?!!SHOW.txt:!!SHOW.emo}
+function sharedWith(uid,bookId){if(!uid||!bookId||!hasBook(myid,bookId))return false;if(uid===myid)return true;return myPals().some(p=>p.id===uid)&&hasBook(uid,bookId)}
+function visAnn(a){if(!a||a.book!==reading||!sharedWith(a.uid,reading))return false;if(SHOW.mine&&a.uid!==myid)return false;return SHOW[a.type]!==false}
+function visStk(s){if(!s||s.book!==reading||!sharedWith(s.uid,reading))return false;if(SHOW.mine&&s.uid!==myid)return false;return s.kind==='note'?!!SHOW.txt:!!SHOW.emo}
 function reveal(k){if(!SHOW[k]){SHOW[k]=true;saveShow()}}
 function showAll(on){['c','h','u','txt','emo'].forEach(k=>SHOW[k]=!!on);SHOW.mine=false;saveShow();document.querySelectorAll('#shows input').forEach(el=>{el.checked=el.dataset.k==='mine'?false:!!on});if(view==='read')renderReader()}
 function applyShow(e){const el=e.target;if(!el||!el.dataset||!el.dataset.k)return;SHOW[el.dataset.k]=el.checked;saveShow();if(view==='read')renderReader()}
@@ -517,7 +518,7 @@ function markMenu(){const si=selInfo;if(!si||!String(si.text||'').trim())return 
 function pickMark(a){const si=selInfo;if(!si)return;selInfo=null;if(a==='s'){startLetter(si);return}if(a==='c'){mk(a,si);return}closeSheet();mk(a,si)}
 const ANAME={c:'코멘트',h:'형광펜',u:'밑줄'};
 async function mk(a,si){
- if(ANN.some(x=>x.page===page&&x.p===si.p&&x.type===a&&x.s<si.e&&si.s<x.e)){toast(a==='c'?'이미 코멘트가 있는 구간이에요':a==='h'?'이미 형광펜이 있는 구간이에요':'이미 밑줄이 있는 구간이에요');return}
+ if(ANN.some(x=>x.book===reading&&x.page===page&&x.p===si.p&&x.type===a&&x.s<si.e&&si.s<x.e)){toast(a==='c'?'이미 코멘트가 있는 구간이에요':a==='h'?'이미 형광펜이 있는 구간이에요':'이미 밑줄이 있는 구간이에요');return}
  const id=uid(),o={page,p:si.p,s:si.s,e:si.e,text:si.text,type:a,book:reading,uid:myid,t:Date.now()};
  if(a==='c'){reveal('c');newAnn=[id,o];commentSheet(id,o)}else{reveal(a);await wr('ann/'+id,o);toast(a==='h'?'형광펜을 칠했어요':'밑줄을 그었어요')}}
 function markSheet(pg,pi,at){const list=ANN.filter(a=>a.page===pg&&a.p===pi&&a.s<=at&&at<a.e&&visAnn(a));
@@ -579,13 +580,13 @@ async function postC(id){const v=$('#ct').value.trim();if(!v)return toast('내�
  if(newAnn&&newAnn[0]===id){await wr('ann/'+id,newAnn[1]);newAnn=null}
  await wr('replies/'+uid(),{ann:id,uid:myid,m:v,t:Date.now()});closeSheet();toast('코멘트를 남겼어요')}
 /* stickies */
-async function addNote(){reveal('txt');await wr('stk/'+uid(),{page,kind:'note',x:22,y:28,text:'글을 적어보세요',size:20,rot:0,z:Date.now(),uid:myid});toast('글을 붙였어요')}
+async function addNote(){reveal('txt');await wr('stk/'+uid(),{page,book:reading,kind:'note',x:22,y:28,text:'글을 적어보세요',size:20,rot:0,z:Date.now(),uid:myid});toast('글을 붙였어요')}
 function stickerSheet(){const emos=['❤️','😂','🥹','⭐','🔥','📌','🌷','👏','💭','🎀'].map(e=>`<button onclick="addSt('${e}')">${e}</button>`).join(''),marks=[['arrow','화살표'],['bang','느낌표'],['ask','물음표'],['boog','코딱지'],['tear','눈물자국']].map(([k,l])=>`<button onclick="addMark('${k}')" aria-label="${l}">${ico(k)}</button>`).join('');sheet(`<div style="font-weight:700;font-size:20px">스티커 붙이기</div><div class="emos">${emos}${marks}</div><button class="btn ghost" style="margin-top:8px" onclick="pickPhoto()">내 사진 올리기</button><input id="photo" type="file" accept="image/*" hidden onchange="addPhoto(this)">`)}
 function pickPhoto(){const el=$('#photo');if(el)el.click()}
 function shrinkPhoto(file){return new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{URL.revokeObjectURL(url);const fit=m=>{const sc=Math.min(1,m/Math.max(img.width,img.height,1));return [Math.max(1,Math.round(img.width*sc)),Math.max(1,Math.round(img.height*sc))]};const paint=m=>{const [w,h]=fit(m),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.clearRect(0,0,w,h);g.drawImage(img,0,0,w,h);return c};const [pw,ph]=fit(160),probe=paint(160);let alpha=false;try{const d=probe.getContext('2d').getImageData(0,0,pw,ph).data;for(let i=3;i<d.length;i+=4)if(d[i]<255){alpha=true;break}}catch(e){}let max=240,q=.8,data='';for(let i=0;i<6;i++){const c=paint(max);if(alpha){const png=c.toDataURL('image/png');data=png.length<=70000?png:c.toDataURL('image/webp',q)}else data=c.toDataURL('image/jpeg',q);if(data.length<=70000)break;max=Math.round(max*.72);q=Math.max(.4,q-.1)}resolve(data)};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('img'))};img.src=url})}
-async function addPhoto(input){const file=input.files&&input.files[0];input.value='';if(!file)return;if(!/^image\//.test(file.type))return toast('사진만 올릴 수 있어요');let src;try{src=await shrinkPhoto(file)}catch(e){return toast('사진을 열지 못했어요')}if(!photoSrc(src))return toast('사진이 너무 커요. 더 작은 사진을 골라 주세요');reveal('emo');closeSheet();await wr('stk/'+uid(),{page,kind:'photo',src,x:28,y:22,size:120,rot:0,z:Date.now(),uid:myid});if(view==='read')renderReader();toast('사진을 붙였어요')}
-async function addSt(e){reveal('emo');closeSheet();await wr('stk/'+uid(),{page,kind:'emo',emoji:e,x:60,y:20,size:40,rot:0,z:Date.now(),uid:myid})}
-async function addMark(k){reveal('emo');closeSheet();await wr('stk/'+uid(),{page,kind:'mark',mark:k,x:58,y:26,size:48,rot:0,z:Date.now(),uid:myid});toast('스티커를 붙였어요')}
+async function addPhoto(input){const file=input.files&&input.files[0];input.value='';if(!file)return;if(!/^image\//.test(file.type))return toast('사진만 올릴 수 있어요');let src;try{src=await shrinkPhoto(file)}catch(e){return toast('사진을 열지 못했어요')}if(!photoSrc(src))return toast('사진이 너무 커요. 더 작은 사진을 골라 주세요');reveal('emo');closeSheet();await wr('stk/'+uid(),{page,book:reading,kind:'photo',src,x:28,y:22,size:120,rot:0,z:Date.now(),uid:myid});if(view==='read')renderReader();toast('사진을 붙였어요')}
+async function addSt(e){reveal('emo');closeSheet();await wr('stk/'+uid(),{page,book:reading,kind:'emo',emoji:e,x:60,y:20,size:40,rot:0,z:Date.now(),uid:myid})}
+async function addMark(k){reveal('emo');closeSheet();await wr('stk/'+uid(),{page,book:reading,kind:'mark',mark:k,x:58,y:26,size:48,rot:0,z:Date.now(),uid:myid});toast('스티커를 붙였어요')}
 async function noteTx(id,node){const raw=node&&node.textContent!=null?node.textContent:String(node);if(node&&node.contentEditable==='true')node.contentEditable='false';
  const text=(raw||'').trim()||'글을 적어보세요';const bit=letterDraft&&(letterDraft.bits||[]).find(b=>b.id===id);if(bit){bit.text=text;return}const s=STK.find(x=>x.id===id);if(s&&s.text!==text)await wr('stk/'+id,{...s,id:undefined,text})}
 const delS=id=>{const bits=letterDraft&&letterDraft.bits;if(bits){const i=bits.findIndex(b=>b.id===id);if(i>=0){bits.splice(i,1);const el=[...document.querySelectorAll('#preview .stk')].find(n=>n.dataset.id===id);if(el)el.remove();return}}return del('stk/'+id)};
